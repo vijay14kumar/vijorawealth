@@ -11,8 +11,10 @@ def clean_name(name):
 aum_by_isin = {}
 aum_by_name = {}
 
+# 1. Real AUM Dataset URL (Full Path)
+meta_url = "https://githubusercontent.com" + "captnemo/kuvera-api-mirror/master/schemes.json"
+
 try:
-    meta_url = "https://githubusercontent.com"
     req_meta = urllib.request.Request(meta_url, headers={'User-Agent': 'Mozilla/5.0'})
     with urllib.request.urlopen(req_meta, timeout=25) as res:
         meta_data = json.loads(res.read().decode('utf-8', errors='ignore'))
@@ -27,7 +29,8 @@ try:
 except Exception as e:
     print("Meta fetch warning:", e)
 
-nav_url = "https://amfiindia.com"
+# 2. AMFI Official NAVAll.txt URL (Full Path)
+nav_url = "https://amfiindia.com" + "spages/NAVAll.txt"
 req_nav = urllib.request.Request(nav_url, headers={'User-Agent': 'Mozilla/5.0'})
 
 with urllib.request.urlopen(req_nav, timeout=25) as response:
@@ -59,4 +62,4 @@ for line in lines:
 with open("nav_data.json", "w", encoding="utf-8") as f:
     json.dump(schemes, f, separators=(',', ':'))
 
-print(f"Updated {len(schemes)} schemes with AUM!")
+print(f"Successfully updated {len(schemes)} schemes with AUM!")
