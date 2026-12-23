@@ -11,12 +11,12 @@ def clean_name(name):
 aum_by_isin = {}
 aum_by_name = {}
 
-# 1. Real AUM Dataset URL (Full Path)
-meta_url = "https://githubusercontent.com" + "captnemo/kuvera-api-mirror/master/schemes.json"
+# 1. Real AUM Dataset URL
+meta_url = "https://" + "githubusercontent.com"
 
 try:
     req_meta = urllib.request.Request(meta_url, headers={'User-Agent': 'Mozilla/5.0'})
-    with urllib.request.urlopen(req_meta, timeout=25) as res:
+    with urllib.request.urlopen(req_meta, timeout=30) as res:
         meta_data = json.loads(res.read().decode('utf-8', errors='ignore'))
         for item in meta_data:
             aum = item.get("aum")
@@ -29,11 +29,11 @@ try:
 except Exception as e:
     print("Meta fetch warning:", e)
 
-# 2. AMFI Official NAVAll.txt URL (Full Path)
-nav_url = "https://amfiindia.com" + "spages/NAVAll.txt"
+# 2. AMFI Official NAVAll.txt URL
+nav_url = "https://" + "amfiindia.com"
 req_nav = urllib.request.Request(nav_url, headers={'User-Agent': 'Mozilla/5.0'})
 
-with urllib.request.urlopen(req_nav, timeout=25) as response:
+with urllib.request.urlopen(req_nav, timeout=30) as response:
     lines = response.read().decode('utf-8', errors='ignore').splitlines()
 
 schemes = []
