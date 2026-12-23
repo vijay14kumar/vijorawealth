@@ -11,8 +11,8 @@ def clean_name(name):
 
 aum_by_name = {}
 
-# 1. Real AUM Dataset (Complete Path)
-meta_url = "https://githubusercontent.com" + "/captn3m0/india-mutual-fund-data/master/funds.json"
+# 1. Real AUM Dataset URL
+meta_url = "https://githubusercontent.com"
 try:
     req_meta = urllib.request.Request(meta_url, headers={'User-Agent': 'Mozilla/5.0'})
     with urllib.request.urlopen(req_meta, timeout=30) as res:
@@ -27,8 +27,8 @@ try:
 except Exception as e:
     print("Meta fetch warning:", e)
 
-# 2. All Mutual Fund Schemes List (Complete Path: api.mfapi.in/mf)
-list_url = "https://mfapi.in" + "/mf"
+# 2. All Mutual Fund Schemes List URL
+list_url = "https://mfapi.in"
 req_list = urllib.request.Request(list_url, headers={'User-Agent': 'Mozilla/5.0'})
 
 with urllib.request.urlopen(req_list, timeout=45) as response:
