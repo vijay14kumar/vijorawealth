@@ -4,50 +4,99 @@ let currentHistory = [];
 let currentSchemeInfo = {};
 let navChartInstance = null;
 let calcMode = "sip";
+let searchTimer = null;
 
-// 1. आपकी GitHub nav_data.json फ़ाइल से रियल AUM और स्कीम लिस्ट लोड करना
+// 1. लोकल nav_data.json लोड करना (अगर मौजूद हो)
 async function initDatabase() {
   const statusEl = document.getElementById("data-status");
   try {
-    const res = await fetch("./nav_data.json");
-    localSchemes = await res.json();
-    statusEl.innerText = `Live Database Ready • ${localSchemes.length.toLocaleString("en-IN")} Schemes Loaded`;
+    const res = await fetch("nav_data.json");
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        localSchemes = data;
+        statusEl.innerText = `Live Database Ready • ${localSchemes.length.toLocaleString("en-IN")} Schemes Loaded`;
+      } else {
+        statusEl.innerText = "Live AMFI Search Ready";
+      }
+    } else {
+      statusEl.innerText = "Live AMFI Search Ready";
+    }
   } catch (e) {
     statusEl.innerText = "Live AMFI Search Ready";
   }
-  // पेज खुलते ही एक पॉपुलर फंड तुरंत दिखाएं ताकि खाली स्क्रीन न दिखे
+  // पेज खुलते ही एक पॉपुलर फंड तुरंत लोड करें
   loadFundDetails("122639");
 }
 
-// 2. तेज़ सर्च (पहले आपकी nav_data.json में ढूंढेगा, वरना लाइव API से लाएगा)
+// 2. तेज़ और स्मार्ट सर्च (लोकल JSON + लाइव MFAPI बैकअप)
 const searchInput = document.getElementById("fundSearchInput");
 const searchDropdown = document.getElementById("searchResults");
 
-searchInput.addEventListener("input", async (e) => {
-  const q = e.target.value.trim().toLowerCase();
-  if (q.length < 2) {
+searchInput.addEventListener("input", (e) => {
+  clearTimeout(searchTimer);
+  const rawQuery = e.target.value.trim();
+  if (rawQuery.length < 2) {
     searchDropdown.innerHTML = "";
     return;
   }
 
-  let matches = [];
-  if (localSchemes.length > 0) {
-    matches = localSchemes
-      .filter(s => s.n.toLowerCase().includes(q) || s.c.includes(q))
-      .slice(0, 12)
-      .map(s => ({ code: s.c, name: s.n, aum: s.a }));
-  } else {
-    const res = await fetch(`https://mfapi.in{encodeURIComponent(q)}`);
-    const apiList = await res.json();
-    matches = apiList.slice(0, 12).map(s => ({ code: String(s.schemeCode), name: s.schemeName, aum: "As per Factsheet" }));
-  }
+  searchDropdown.innerHTML = `<div class="search-item"><span>Searching "${rawQuery}"...</span></div>`;
 
-  searchDropdown.innerHTML = matches.map(m => `
-    <div class="search-item" onclick="selectScheme('${m.code}')">
-      <span>${m.name}</span>
-      <small>AUM: ${m.aum}</small>
-    </div>
-  `).join("");
+  searchTimer = setTimeout(async () => {
+    const keywords = rawQuery.toLowerCase().split(/\s+/);
+    let matches = [];
+
+    // पहले लोकल nav_data.json में हर शब्द मैच करें
+    if (localSchemes.length > 0) {
+      matches = localSchemes
+        .filter(s => {
+          const name = (s.n || "").toLowerCase();
+          const code = String(s.c || "");
+          return keywords.every(kw => name.includes(kw) || code.includes(kw));
+        })
+        .slice(0, 12)
+        .map(s => ({ code: String(s.c), name: s.n, aum: s.a || "As per Factsheet" }));
+    }
+
+    // अगर लोकल में परिणाम न मिले या फ़ाइल खाली हो, तो लाइव API से लाएं
+    if (matches.length === 0) {
+      try {
+        const res = await fetch(`https://mfapi.in{encodeURIComponent(rawQuery)}`);
+        const apiList = await res.json();
+        matches = apiList.slice(0, 12).map(s => {
+          const foundLocal = localSchemes.find(x => String(x.c) === String(s.schemeCode));
+          return {
+            code: String(s.schemeCode),
+            name: s.schemeName,
+            aum: foundLocal ? foundLocal.a : "As per Factsheet"
+          };
+        });
+      } catch (err) {
+        searchDropdown.innerHTML = `<div class="search-item"><span>Network error. Try again.</span></div>`;
+        return;
+      }
+    }
+
+    if (matches.length === 0) {
+      searchDropdown.innerHTML = `<div class="search-item"><span>No matching funds found.</span></div>`;
+      return;
+    }
+
+    searchDropdown.innerHTML = matches.map(m => `
+      <div class="search-item" onclick="selectScheme('${m.code}')">
+        <span>${m.name}</span>
+        <small>AUM: ${m.aum}</small>
+      </div>
+    `).join("");
+  }, 250);
+});
+
+// बाहर क्लिक करने पर ड्रॉपडाउन बंद करें
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".search-wrapper")) {
+    searchDropdown.innerHTML = "";
+  }
 });
 
 window.selectScheme = (code) => {
@@ -66,13 +115,17 @@ async function loadFundDetails(code) {
   const dashboard = document.getElementById("fundDashboard");
   dashboard.classList.remove("hidden");
 
-  const localMatch = localSchemes.find(s => s.c === String(code));
+  const localMatch = localSchemes.find(s => String(s.c) === String(code));
   document.getElementById("fundAum").innerText = localMatch ? localMatch.a : "As per Factsheet";
+  document.getElementById("fundName").innerText = "Loading fund details...";
 
   try {
     const res = await fetch(`https://mfapi.in{code}`);
     const json = await res.json();
-    if (!json.data || json.data.length === 0) return;
+    if (!json.data || json.data.length === 0) {
+      document.getElementById("fundName").innerText = "Data unavailable for this scheme";
+      return;
+    }
 
     currentHistory = json.data;
     const latest = parseFloat(currentHistory[0].nav);
@@ -93,7 +146,7 @@ async function loadFundDetails(code) {
     document.getElementById("fundHouse").innerText = meta.fund_house;
     document.getElementById("navDate").innerText = currentHistory[0].date;
     document.getElementById("latestNav").innerText = latest.toFixed(2);
-    document.getElementById("fundExpense").innerText = meta.scheme_type?.includes("Direct") ? "Direct Plan (Low TER)" : "Regular Plan";
+    document.getElementById("fundExpense").innerText = meta.scheme_name?.toLowerCase().includes("direct") ? "Direct Plan (Low TER)" : "Regular Plan";
 
     // 1Y (~250 दिन), 3Y (~750 दिन), 5Y (~1250 दिन) CAGR गणना
     const nav1y = parseFloat(currentHistory[250]?.nav);
@@ -104,15 +157,15 @@ async function loadFundDetails(code) {
     document.getElementById("ret3y").innerText = calculateCAGR(latest, nav3y, 3);
     document.getElementById("ret5y").innerText = calculateCAGR(latest, nav5y, 5);
 
-    renderNavChart(1825); // डिफ़ॉल्ट 5Y ग्राफ़
+    renderNavChart(1825);
   } catch (err) {
-    console.error("Error fetching fund:", err);
+    document.getElementById("fundName").innerText = "Error loading fund data";
   }
 }
 
 // 4. हिस्टोरिकल NAV चार्ट (1Y, 3Y, 5Y, MAX)
 function renderNavChart(days) {
-  if (!currentHistory.length) return;
+  if (!currentHistory.length || typeof Chart === "undefined") return;
   const approxEntries = days === 0 ? currentHistory.length : Math.min(currentHistory.length, Math.round(days * 0.68));
   const sliced = currentHistory.slice(0, approxEntries).reverse();
 
