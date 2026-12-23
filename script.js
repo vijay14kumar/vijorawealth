@@ -1,4 +1,6 @@
 const WA_NUMBER = "919999999999"; // यहाँ अपना 10 अंकों का WhatsApp नंबर (91 के साथ) डालें
+const API_BASE = "https://mfapi.in";
+
 let localSchemes = [];
 let currentHistory = [];
 let currentSchemeInfo = {};
@@ -6,7 +8,7 @@ let navChartInstance = null;
 let calcMode = "sip";
 let searchTimer = null;
 
-// 1. लोकल nav_data.json लोड करना (अगर मौजूद हो)
+// 1. डेटाबेस और डिफ़ॉल्ट फंड शुरू करना
 async function initDatabase() {
   const statusEl = document.getElementById("data-status");
   try {
@@ -17,25 +19,27 @@ async function initDatabase() {
         localSchemes = data;
         statusEl.innerText = `Live Database Ready • ${localSchemes.length.toLocaleString("en-IN")} Schemes Loaded`;
       } else {
-        statusEl.innerText = "Live AMFI Search Ready";
+        statusEl.innerText = "Live AMFI Search Ready • Type any fund name below";
       }
     } else {
-      statusEl.innerText = "Live AMFI Search Ready";
+      statusEl.innerText = "Live AMFI Search Ready • Type any fund name below";
     }
   } catch (e) {
-    statusEl.innerText = "Live AMFI Search Ready";
+    statusEl.innerText = "Live AMFI Search Ready • Type any fund name below";
   }
-  // पेज खुलते ही एक पॉपुलर फंड तुरंत लोड करें
+
+  // पेज खुलते ही Parag Parikh Flexi Cap Fund (122639) तुरंत लोड करें
   loadFundDetails("122639");
 }
 
-// 2. तेज़ और स्मार्ट सर्च (लोकल JSON + लाइव MFAPI बैकअप)
+// 2. लाइव सर्च (लोकल JSON + MFAPI लाइव सर्च)
 const searchInput = document.getElementById("fundSearchInput");
 const searchDropdown = document.getElementById("searchResults");
 
 searchInput.addEventListener("input", (e) => {
   clearTimeout(searchTimer);
   const rawQuery = e.target.value.trim();
+
   if (rawQuery.length < 2) {
     searchDropdown.innerHTML = "";
     return;
@@ -47,7 +51,7 @@ searchInput.addEventListener("input", (e) => {
     const keywords = rawQuery.toLowerCase().split(/\s+/);
     let matches = [];
 
-    // पहले लोकल nav_data.json में हर शब्द मैच करें
+    // अगर localSchemes में डेटा है तो पहले उसमें ढूंढें
     if (localSchemes.length > 0) {
       matches = localSchemes
         .filter(s => {
@@ -55,44 +59,49 @@ searchInput.addEventListener("input", (e) => {
           const code = String(s.c || "");
           return keywords.every(kw => name.includes(kw) || code.includes(kw));
         })
-        .slice(0, 12)
-        .map(s => ({ code: String(s.c), name: s.n, aum: s.a || "As per Factsheet" }));
+        .slice(0, 15)
+        .map(s => ({
+          code: String(s.c),
+          name: s.n,
+          aum: s.a || "As per Factsheet"
+        }));
     }
 
-    // अगर लोकल में परिणाम न मिले या फ़ाइल खाली हो, तो लाइव API से लाएं
+    // अगर लोकल में नहीं मिला (या फ़ाइल खाली है), तो सीधे लाइव API से सर्च करें
     if (matches.length === 0) {
       try {
-        const res = await fetch(`https://mfapi.in{encodeURIComponent(rawQuery)}`);
+        const searchUrl = API_BASE + "/search?q=" + encodeURIComponent(rawQuery);
+        const res = await fetch(searchUrl);
         const apiList = await res.json();
-        matches = apiList.slice(0, 12).map(s => {
+
+        matches = apiList.slice(0, 15).map(s => {
           const foundLocal = localSchemes.find(x => String(x.c) === String(s.schemeCode));
           return {
             code: String(s.schemeCode),
             name: s.schemeName,
-            aum: foundLocal ? foundLocal.a : "As per Factsheet"
+            aum: foundLocal ? foundLocal.a : "Live AMFI Feed"
           };
         });
       } catch (err) {
-        searchDropdown.innerHTML = `<div class="search-item"><span>Network error. Try again.</span></div>`;
+        searchDropdown.innerHTML = `<div class="search-item"><span>Search error. Check internet & retry.</span></div>`;
         return;
       }
     }
 
     if (matches.length === 0) {
-      searchDropdown.innerHTML = `<div class="search-item"><span>No matching funds found.</span></div>`;
+      searchDropdown.innerHTML = `<div class="search-item"><span>No matching funds found for "${rawQuery}"</span></div>`;
       return;
     }
 
     searchDropdown.innerHTML = matches.map(m => `
       <div class="search-item" onclick="selectScheme('${m.code}')">
         <span>${m.name}</span>
-        <small>AUM: ${m.aum}</small>
+        <small>${m.aum}</small>
       </div>
     `).join("");
   }, 250);
 });
 
-// बाहर क्लिक करने पर ड्रॉपडाउन बंद करें
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".search-wrapper")) {
     searchDropdown.innerHTML = "";
@@ -104,7 +113,7 @@ window.selectScheme = (code) => {
   loadFundDetails(code);
 };
 
-// 3. फंड का पूरा डेटा, CAGR रिटर्न और चार्ट लोड करना
+// 3. फंड की पूरी जानकारी, NAV, CAGR रिटर्न और चार्ट लोड करना
 function calculateCAGR(latest, past, years) {
   if (!past || past <= 0) return "N/A";
   const cagr = (Math.pow(latest / past, 1 / years) - 1) * 100;
@@ -120,8 +129,9 @@ async function loadFundDetails(code) {
   document.getElementById("fundName").innerText = "Loading fund details...";
 
   try {
-    const res = await fetch(`https://mfapi.in{code}`);
+    const res = await fetch(API_BASE + "/" + code);
     const json = await res.json();
+
     if (!json.data || json.data.length === 0) {
       document.getElementById("fundName").innerText = "Data unavailable for this scheme";
       return;
@@ -146,9 +156,11 @@ async function loadFundDetails(code) {
     document.getElementById("fundHouse").innerText = meta.fund_house;
     document.getElementById("navDate").innerText = currentHistory[0].date;
     document.getElementById("latestNav").innerText = latest.toFixed(2);
-    document.getElementById("fundExpense").innerText = meta.scheme_name?.toLowerCase().includes("direct") ? "Direct Plan (Low TER)" : "Regular Plan";
+    document.getElementById("fundExpense").innerText = meta.scheme_name?.toLowerCase().includes("direct")
+      ? "Direct Plan (Low TER)"
+      : "Regular Plan";
 
-    // 1Y (~250 दिन), 3Y (~750 दिन), 5Y (~1250 दिन) CAGR गणना
+    // 1Y, 3Y, 5Y CAGR रिटर्न
     const nav1y = parseFloat(currentHistory[250]?.nav);
     const nav3y = parseFloat(currentHistory[750]?.nav);
     const nav5y = parseFloat(currentHistory[1250]?.nav);
@@ -163,7 +175,7 @@ async function loadFundDetails(code) {
   }
 }
 
-// 4. हिस्टोरिकल NAV चार्ट (1Y, 3Y, 5Y, MAX)
+// 4. हिस्टोरिकल NAV चार्ट
 function renderNavChart(days) {
   if (!currentHistory.length || typeof Chart === "undefined") return;
   const approxEntries = days === 0 ? currentHistory.length : Math.min(currentHistory.length, Math.round(days * 0.68));
@@ -253,7 +265,7 @@ document.getElementById("tabLumpsum").addEventListener("click", (e) => {
 // 6. WhatsApp शेयर और संपर्क फ़ॉर्म
 document.getElementById("shareWhatsappBtn").addEventListener("click", () => {
   const text = `*VIJORA WEALTH - Fund Report*\n\n*Scheme:* ${currentSchemeInfo.name}\n*Code:* ${currentSchemeInfo.code}\n*Latest NAV:* ₹${currentSchemeInfo.nav} (${currentSchemeInfo.date})\n*Fund Size (AUM):* ${currentSchemeInfo.aum}\n*1Y / 3Y / 5Y CAGR:* ${document.getElementById("ret1y").innerText} / ${document.getElementById("ret3y").innerText} / ${document.getElementById("ret5y").innerText}`;
-  window.open(`https://wa.me{WA_NUMBER}?text=${encodeURIComponent(text)}`, "_blank");
+  window.open("https://wa.me" + WA_NUMBER + "?text=" + encodeURIComponent(text), "_blank");
 });
 
 document.getElementById("enquiryForm").addEventListener("submit", (e) => {
@@ -263,9 +275,8 @@ document.getElementById("enquiryForm").addEventListener("submit", (e) => {
   const interest = document.getElementById("clientInterest").value;
   const msg = document.getElementById("clientMsg").value;
   const text = `*New Enquiry - VIJORA WEALTH*\n\n*Name:* ${name}\n*Phone:* ${phone}\n*Interest:* ${interest}\n*Message:* ${msg}`;
-  window.open(`https://wa.me{WA_NUMBER}?text=${encodeURIComponent(text)}`, "_blank");
+  window.open("https://wa.me" + WA_NUMBER + "?text=" + encodeURIComponent(text), "_blank");
 });
 
-// शुरुआत करें
 initDatabase();
 calculateWealth();
