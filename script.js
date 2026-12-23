@@ -1,4 +1,5 @@
-const API_BASE = "https://mfapi.in";
+const API_HOST = "https://mfapi.in";
+const API_BASE = API_HOST + "/mf";
 
 let localSchemes = [];
 let currentHistory = [];
@@ -35,7 +36,7 @@ function updateAumFromLocal(code) {
   }
 }
 
-// 2. फेल-प्रूफ फंड सर्च (API + लोकल JSON बैकअप)
+// 2. फेल-प्रूफ फंड सर्च (लोकल JSON + लाइव MFAPI)
 const searchInput = document.getElementById("fundSearchInput");
 const searchDropdown = document.getElementById("searchResults");
 
@@ -54,7 +55,6 @@ searchInput.addEventListener("input", (e) => {
     const keywords = rawQuery.toLowerCase().split(/\s+/);
     let matches = [];
 
-    // पहले लोकल nav_data.json में ढूंढें
     if (localSchemes.length > 0) {
       matches = localSchemes
         .filter(s => {
@@ -66,16 +66,14 @@ searchInput.addEventListener("input", (e) => {
         .map(s => ({
           code: String(s.c),
           name: s.n,
-          aum: s.a || "As per Factsheet",
-          nav: s.v || ""
+          aum: s.a || "As per Factsheet"
         }));
     }
 
-    // अगर लोकल में नहीं मिला, तो लाइव MFAPI से लाएं
     if (matches.length === 0) {
       try {
         const res = await fetch(`${API_BASE}/search?q=${encodeURIComponent(rawQuery)}`);
-        if (!res.ok) throw new Error("API status " + res.status);
+        if (!res.ok) throw new Error("Status " + res.status);
         const apiList = await res.json();
 
         matches = apiList.slice(0, 15).map(s => {
@@ -87,7 +85,6 @@ searchInput.addEventListener("input", (e) => {
           };
         });
       } catch (err) {
-        // अगर API फ़ेल हो, तो तुरंत लोकल JSON लोड करके दोबारा कोशिश करें
         await loadLocalDatabase();
         if (localSchemes.length > 0) {
           matches = localSchemes
@@ -97,7 +94,7 @@ searchInput.addEventListener("input", (e) => {
         }
 
         if (matches.length === 0) {
-          searchDropdown.innerHTML = `<div class="search-item"><span>No funds found or API busy. Try typing AMC name (e.g. SBI, HDFC).</span></div>`;
+          searchDropdown.innerHTML = `<div class="search-item"><span>No matching funds found. Try typing HDFC or SBI.</span></div>`;
           return;
         }
       }
@@ -145,9 +142,13 @@ async function loadFundDetails(code) {
 
   try {
     const res = await fetch(`${API_BASE}/${code}`);
+    if (!res.ok) throw new Error("HTTP " + res.status);
     const json = await res.json();
 
-    if (!json.data || json.data.length === 0) return;
+    if (!json.data || json.data.length === 0) {
+      document.getElementById("fundName").innerText = "Data unavailable for this scheme";
+      return;
+    }
 
     currentHistory = json.data;
     const latest = parseFloat(currentHistory[0].nav);
@@ -174,7 +175,7 @@ async function loadFundDetails(code) {
       document.getElementById("navDate").innerText = localMatch.d || "--";
       document.getElementById("latestNav").innerText = localMatch.v || "0.00";
     } else {
-      document.getElementById("fundName").innerText = "Error loading fund details";
+      document.getElementById("fundName").innerText = "Unable to fetch live data. Please refresh.";
     }
   }
 }
