@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VIJORA WEALTH | Mutual Funds, Stocks & Wealth Planning</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://jsdelivr.net"></script>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="navbar">
+    <div class="container nav-content">
+      <div class="brand">
+        <img src="logo.png" alt="Vijora Wealth Logo" class="logo" onerror="this.style.display='none'">
+        <div>
+          <h1>VIJORA <span>WEALTH</span></h1>
+          <p class="tagline">Your Wealth, Our Commitment</p>
+        </div>
+      </div>
+      <nav>
+        <a href="#mf-explorer">Mutual Funds</a>
+        <a href="#calculators">Calculators</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="container">
+      <span class="badge">PLAN • INVEST • GROW • PROSPER</span>
+      <h2>Build your wealth. <em>Shape your future.</em></h2>
+      <p>Track live Mutual Fund NAVs, real AUM, trailing returns, and plan your SIP goals with clarity.</p>
+      <a href="#mf-explorer" class="btn-primary">Explore Mutual Funds ↗</a>
+    </div>
+  </section>
+
+  <!-- Mutual Fund Explorer -->
+  <section id="mf-explorer" class="section">
+    <div class="container">
+      <div class="section-header">
+        <h3>Mutual Fund Live Explorer</h3>
+        <p id="data-status">Loading latest AMFI NAV & AUM database...</p>
+      </div>
+
+      <!-- Search Box -->
+      <div class="search-wrapper">
+        <input type="text" id="fundSearchInput" placeholder="Search any Mutual Fund (e.g. HDFC Flexi Cap, SBI Small Cap, DSP)..." autocomplete="off">
+        <div id="searchResults" class="search-dropdown"></div>
+      </div>
+
+      <!-- Fund Details & Chart Card -->
+      <div id="fundDashboard" class="fund-card hidden">
+        <div class="fund-top">
+          <div>
+            <span id="fundCategory" class="pill">Equity / Mutual Fund</span>
+            <h4 id="fundName">Fund Name</h4>
+            <p class="sub-meta">Scheme Code: <strong id="fundCode">--</strong> | AMC: <strong id="fundHouse">--</strong></p>
+          </div>
+          <div class="nav-box">
+            <span class="label">Latest NAV (<span id="navDate">--</span>)</span>
+            <div class="nav-price">₹<span id="latestNav">0.00</span></div>
+          </div>
+        </div>
+
+        <!-- Key Metrics Grid (Real AUM, Exit Load, Returns) -->
+        <div class="metrics-grid">
+          <div class="metric-item">
+            <span>Fund Size (AUM)</span>
+            <strong id="fundAum">--</strong>
+          </div>
+          <div class="metric-item">
+            <span>Expense Ratio</span>
+            <strong id="fundExpense">--</strong>
+          </div>
+          <div class="metric-item">
+            <span>1Y Return</span>
+            <strong id="ret1y">--</strong>
+          </div>
+          <div class="metric-item">
+            <span>3Y Return (CAGR)</span>
+            <strong id="ret3y">--</strong>
+          </div>
+          <div class="metric-item">
+            <span>5Y Return (CAGR)</span>
+            <strong id="ret5y">--</strong>
+          </div>
+          <div class="metric-item">
+            <span>Exit Load</span>
+            <strong id="fundExitLoad">1% if redeemed within 1 Yr</strong>
+          </div>
+        </div>
+
+        <!-- Chart Controls -->
+        <div class="chart-header">
+          <h5>Historical NAV Performance</h5>
+          <div class="range-buttons">
+            <button class="range-btn" data-days="365">1Y</button>
+            <button class="range-btn" data-days="1095">3Y</button>
+            <button class="range-btn active" data-days="1825">5Y</button>
+            <button class="range-btn" data-days="0">MAX</button>
+          </div>
+        </div>
+
+        <div class="chart-container">
+          <canvas id="navChart"></canvas>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="fund-actions">
+          <button id="shareWhatsappBtn" class="btn-whatsapp">Share Fund Report on WhatsApp</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIP & Lumpsum Calculator -->
+  <section id="calculators" class="section bg-light">
+    <div class="container">
+      <div class="section-header">
+        <h3>SIP & Lumpsum Wealth Calculator</h3>
+        <p>Estimate your future corpus based on disciplined investing.</p>
+      </div>
+
+      <div class="calc-box">
+        <div class="calc-tabs">
+          <button id="tabSip" class="calc-tab active">SIP Calculator</button>
+          <button id="tabLumpsum" class="calc-tab">Lumpsum Calculator</button>
+        </div>
+
+        <div class="calc-grid">
+          <div class="calc-inputs">
+            <label>
+              <span id="amountLabel">Monthly Investment (₹)</span>
+              <input type="number" id="calcAmount" value="5000" min="500" step="500">
+            </label>
+            <label>
+              <span>Expected Annual Return (%)</span>
+              <input type="number" id="calcRate" value="12" min="1" max="30" step="0.5">
+            </label>
+            <label>
+              <span>Time Period (Years)</span>
+              <input type="number" id="calcYears" value="10" min="1" max="40">
+            </label>
+          </div>
+
+          <div class="calc-results">
+            <div class="res-row">
+              <span>Invested Amount</span>
+              <strong id="resInvested">₹6,00,000</strong>
+            </div>
+            <div class="res-row">
+              <span>Estimated Gains</span>
+              <strong id="resGains" class="text-green">₹5,61,695</strong>
+            </div>
+            <div class="res-total">
+              <span>Total Future Value</span>
+              <strong id="resTotal">₹11,61,695</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contact Section -->
+  <section id="contact" class="section">
+    <div class="container">
+      <div class="section-header">
+        <h3>Start a Conversation</h3>
+        <p>Have questions about Mutual Funds or Portfolio Planning? Reach out to Vijora Wealth.</p>
+      </div>
+      <form id="enquiryForm" class="contact-form">
+        <input type="text" id="clientName" placeholder="Your Full Name" required>
+        <input type="tel" id="clientPhone" placeholder="Mobile / WhatsApp Number" required>
+        <select id="clientInterest">
+          <option value="Mutual Funds">Mutual Funds & SIP</option>
+          <option value="Wealth Management">Portfolio Review & Wealth Management</option>
+          <option value="Stocks & Bonds">Stocks / Bonds & NCDs</option>
+          <option value="Insurance">Term & Health Insurance</option>
+        </select>
+        <textarea id="clientMsg" rows="3" placeholder="Your message or goal..."></textarea>
+        <button type="submit" class="btn-primary">Send Enquiry via WhatsApp ↗</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <p><strong>VIJORA WEALTH</strong> • Dhanbad, Jharkhand, India</p>
+      <p class="disclaimer">
+        <strong>Disclaimer:</strong> Mutual Fund investments are subject to market risks, read all scheme related documents carefully. Past performance is not an indicator of future returns. Data sourced from AMFI & public mutual fund feeds for informational purposes only.
+      </p>
+      <p class="copyright">© 2026 VIJORA WEALTH. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
