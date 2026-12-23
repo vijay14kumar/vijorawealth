@@ -11,8 +11,8 @@ def clean_name(name):
 aum_by_isin = {}
 aum_by_name = {}
 
-# 1. Real AUM Dataset URL
-meta_url = "https://" + "githubusercontent.com"
+# 1. Real AUM Dataset (Direct JSON File URL)
+meta_url = "https://githubusercontent.com"
 
 try:
     req_meta = urllib.request.Request(meta_url, headers={'User-Agent': 'Mozilla/5.0'})
@@ -29,8 +29,8 @@ try:
 except Exception as e:
     print("Meta fetch warning:", e)
 
-# 2. AMFI Official NAVAll.txt URL
-nav_url = "https://" + "amfiindia.com"
+# 2. AMFI Official NAVAll.txt (Direct Text File URL)
+nav_url = "https://amfiindia.com"
 req_nav = urllib.request.Request(nav_url, headers={'User-Agent': 'Mozilla/5.0'})
 
 with urllib.request.urlopen(req_nav, timeout=30) as response:
@@ -59,7 +59,9 @@ for line in lines:
             "a": aum_text
         })
 
-with open("nav_data.json", "w", encoding="utf-8") as f:
-    json.dump(schemes, f, separators=(',', ':'))
-
-print(f"Successfully updated {len(schemes)} schemes with AUM!")
+if len(schemes) > 1000:
+    with open("nav_data.json", "w", encoding="utf-8") as f:
+        json.dump(schemes, f, separators=(',', ':'))
+    print(f"Successfully updated {len(schemes)} schemes with AUM!")
+else:
+    raise RuntimeError(f"Fetched too few schemes ({len(schemes)}). Aborting overwrite.")
