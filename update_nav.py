@@ -11,7 +11,7 @@ def clean_name(name):
 aum_by_isin = {}
 aum_by_name = {}
 
-# 1. Real AUM Dataset (Direct JSON File URL)
+# 1. Real AUM Dataset (Complete File Path)
 meta_url = "https://githubusercontent.com"
 
 try:
@@ -29,7 +29,7 @@ try:
 except Exception as e:
     print("Meta fetch warning:", e)
 
-# 2. AMFI Official NAVAll.txt (Direct Text File URL)
+# 2. AMFI Official NAVAll.txt (Complete File Path)
 nav_url = "https://amfiindia.com"
 req_nav = urllib.request.Request(nav_url, headers={'User-Agent': 'Mozilla/5.0'})
 
