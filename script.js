@@ -1,159 +1,120 @@
-let allFunds = [];
+const WA_NUMBER = "919999999999"; // यहाँ अपना 10 अंकों का WhatsApp नंबर (91 के साथ) डालें
+let localSchemes = [];
 let currentHistory = [];
+let currentSchemeInfo = {};
 let navChartInstance = null;
-let selectedFundInfo = {};
+let calcMode = "sip";
 
-// Apna WhatsApp number yahan dalen (country code 91 ke saath, bina + ke)
-const WHATSAPP_NUMBER = "919999999999";
-
-// 1. Local nav_data.json load karein (Auto-updated AMFI NAV + Real AUM)
-async function initApp() {
+// 1. आपकी GitHub nav_data.json फ़ाइल से रियल AUM और स्कीम लिस्ट लोड करना
+async function initDatabase() {
   const statusEl = document.getElementById("data-status");
   try {
-    const cacheBuster = new Date().toISOString().slice(0, 10);
-    const res = await fetch(`/nav_data.json?v=${cacheBuster}`);
-    if (!res.ok) throw new Error("nav_data.json not found");
-    allFunds = await res.json();
-    statusEl.textContent = `Ready • ${allFunds.length.toLocaleString()} Mutual Fund Schemes Loaded`;
-  } catch (err) {
-    console.warn("Falling back to live MFapi search:", err);
-    statusEl.textContent = "Live MFAPI Mode Active";
+    const res = await fetch("./nav_data.json");
+    localSchemes = await res.json();
+    statusEl.innerText = `Live Database Ready • ${localSchemes.length.toLocaleString("en-IN")} Schemes Loaded`;
+  } catch (e) {
+    statusEl.innerText = "Live AMFI Search Ready";
   }
+  // पेज खुलते ही एक पॉपुलर फंड तुरंत दिखाएं ताकि खाली स्क्रीन न दिखे
+  loadFundDetails("122639");
 }
 
-// 2. Multi-word Instant Search
+// 2. तेज़ सर्च (पहले आपकी nav_data.json में ढूंढेगा, वरना लाइव API से लाएगा)
 const searchInput = document.getElementById("fundSearchInput");
 const searchDropdown = document.getElementById("searchResults");
 
-searchInput.addEventListener("input", () => {
-  const query = searchInput.value.trim().toLowerCase();
-  if (query.length < 2) {
-    searchDropdown.style.display = "none";
+searchInput.addEventListener("input", async (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (q.length < 2) {
+    searchDropdown.innerHTML = "";
     return;
   }
 
-  const words = query.split(/\s+/);
-  const matches = allFunds
-    .filter(f => words.every(w => f.n.toLowerCase().includes(w)))
-    .slice(0, 18);
-
-  if (matches.length === 0) {
-    searchDropdown.innerHTML = `<div class="search-item"><span class="s-meta">No matching fund found. Try another keyword.</span></div>`;
+  let matches = [];
+  if (localSchemes.length > 0) {
+    matches = localSchemes
+      .filter(s => s.n.toLowerCase().includes(q) || s.c.includes(q))
+      .slice(0, 12)
+      .map(s => ({ code: s.c, name: s.n, aum: s.a }));
   } else {
-    searchDropdown.innerHTML = matches.map(f => `
-      <div class="search-item" onclick="loadFundDetails('${f.c}')">
-        <div>
-          <div class="s-name">${f.n}</div>
-          <div class="s-meta">Code: ${f.c} • AUM: ${f.a || 'As per Factsheet'}</div>
-        </div>
-        <div style="text-align:right">
-          <strong style="color:#0f2942">₹${f.v}</strong>
-          <div class="s-meta">${f.d}</div>
-        </div>
-      </div>
-    `).join("");
+    const res = await fetch(`https://mfapi.in{encodeURIComponent(q)}`);
+    const apiList = await res.json();
+    matches = apiList.slice(0, 12).map(s => ({ code: String(s.schemeCode), name: s.schemeName, aum: "As per Factsheet" }));
   }
-  searchDropdown.style.display = "block";
+
+  searchDropdown.innerHTML = matches.map(m => `
+    <div class="search-item" onclick="selectScheme('${m.code}')">
+      <span>${m.name}</span>
+      <small>AUM: ${m.aum}</small>
+    </div>
+  `).join("");
 });
 
-document.addEventListener("click", (e) => {
-  if (!e.target.closest(".search-wrapper")) {
-    searchDropdown.style.display = "none";
-  }
-});
+window.selectScheme = (code) => {
+  searchDropdown.innerHTML = "";
+  loadFundDetails(code);
+};
 
-// 3. Fund Select karne par Local AUM + Live Graph Load karein
-async function loadFundDetails(schemeCode) {
-  searchDropdown.style.display = "none";
+// 3. फंड का पूरा डेटा, CAGR रिटर्न और चार्ट लोड करना
+function calculateCAGR(latest, past, years) {
+  if (!past || past <= 0) return "N/A";
+  const cagr = (Math.pow(latest / past, 1 / years) - 1) * 100;
+  return (cagr >= 0 ? "+" : "") + cagr.toFixed(2) + "%";
+}
+
+async function loadFundDetails(code) {
   const dashboard = document.getElementById("fundDashboard");
   dashboard.classList.remove("hidden");
 
-  const localFund = allFunds.find(f => String(f.c) === String(schemeCode)) || {};
-  
-  document.getElementById("fundName").textContent = localFund.n || "Loading...";
-  document.getElementById("fundCode").textContent = schemeCode;
-  document.getElementById("latestNav").textContent = localFund.v || "--";
-  document.getElementById("navDate").textContent = localFund.d || "--";
-  document.getElementById("fundAum").textContent = localFund.a || "As per Factsheet";
-  document.getElementById("fundExpense").textContent = localFund.e ? `${localFund.e}%` : "As per SID";
+  const localMatch = localSchemes.find(s => s.c === String(code));
+  document.getElementById("fundAum").innerText = localMatch ? localMatch.a : "As per Factsheet";
 
-  // Exit load smart detection
-  const nameLower = (localFund.n || "").toLowerCase();
-  let exitLoadText = "1% if redeemed within 365 days";
-  if (nameLower.includes("liquid") || nameLower.includes("overnight")) {
-    exitLoadText = "Nil / Graded up to 7 days";
-  } else if (nameLower.includes("elss") || nameLower.includes("tax saver")) {
-    exitLoadText = "Nil (3 Years Statutory Lock-in)";
-  } else if (nameLower.includes("index") || nameLower.includes("nifty")) {
-    exitLoadText = "Nil / 0.25% within 7-15 days";
-  }
-  document.getElementById("fundExitLoad").textContent = exitLoadText;
-
-  // Fetch Historical Data for Chart & Returns from MFapi.in
   try {
-    const res = await fetch(`https://mfapi.in{schemeCode}`);
+    const res = await fetch(`https://mfapi.in{code}`);
     const json = await res.json();
-    if (json && json.data && json.data.length > 0) {
-      const meta = json.meta || {};
-      document.getElementById("fundHouse").textContent = meta.fund_house || "AMFI Registered AMC";
-      document.getElementById("fundCategory").textContent = meta.scheme_category || "Mutual Fund";
+    if (!json.data || json.data.length === 0) return;
 
-      // Latest NAV sync agar MFapi newer ho
-      document.getElementById("latestNav").textContent = parseFloat(json.data[0].nav).toFixed(2);
-      document.getElementById("navDate").textContent = json.data[0].date;
+    currentHistory = json.data;
+    const latest = parseFloat(currentHistory[0].nav);
+    const meta = json.meta;
 
-      // Chronological order (Oldest -> Newest)
-      currentHistory = json.data.slice().reverse().map(item => ({
-        date: item.date,
-        nav: parseFloat(item.nav)
-      }));
+    currentSchemeInfo = {
+      name: meta.scheme_name,
+      code: code,
+      amc: meta.fund_house,
+      nav: latest.toFixed(2),
+      date: currentHistory[0].date,
+      aum: localMatch ? localMatch.a : "As per Factsheet"
+    };
 
-      calculateTrailingReturns(currentHistory);
-      renderChart(1825); // Default 5Y chart
+    document.getElementById("fundCategory").innerText = meta.scheme_category || "Mutual Fund";
+    document.getElementById("fundName").innerText = meta.scheme_name;
+    document.getElementById("fundCode").innerText = code;
+    document.getElementById("fundHouse").innerText = meta.fund_house;
+    document.getElementById("navDate").innerText = currentHistory[0].date;
+    document.getElementById("latestNav").innerText = latest.toFixed(2);
+    document.getElementById("fundExpense").innerText = meta.scheme_type?.includes("Direct") ? "Direct Plan (Low TER)" : "Regular Plan";
 
-      selectedFundInfo = {
-        name: localFund.n || meta.scheme_name,
-        code: schemeCode,
-        nav: json.data[0].nav,
-        date: json.data[0].date,
-        aum: localFund.a || "As per Factsheet"
-      };
-    }
+    // 1Y (~250 दिन), 3Y (~750 दिन), 5Y (~1250 दिन) CAGR गणना
+    const nav1y = parseFloat(currentHistory[250]?.nav);
+    const nav3y = parseFloat(currentHistory[750]?.nav);
+    const nav5y = parseFloat(currentHistory[1250]?.nav);
+
+    document.getElementById("ret1y").innerText = calculateCAGR(latest, nav1y, 1);
+    document.getElementById("ret3y").innerText = calculateCAGR(latest, nav3y, 3);
+    document.getElementById("ret5y").innerText = calculateCAGR(latest, nav5y, 5);
+
+    renderNavChart(1825); // डिफ़ॉल्ट 5Y ग्राफ़
   } catch (err) {
-    console.error("Chart load error:", err);
+    console.error("Error fetching fund:", err);
   }
 }
 
-// 4. Trailing Returns Calculation (1Y, 3Y, 5Y CAGR)
-function calculateTrailingReturns(history) {
-  const latest = history[history.length - 1];
-  const calcCagr = (years) => {
-    const targetIdx = history.length - 1 - Math.round(years * 245); // ~245 trading days/yr
-    if (targetIdx < 0) return "N/A";
-    const oldNav = history[targetIdx].nav;
-    const cagr = (Math.pow(latest.nav / oldNav, 1 / years) - 1) * 100;
-    return `${cagr.toFixed(2)}%`;
-  };
-
-  setReturnText("ret1y", calcCagr(1));
-  setReturnText("ret3y", calcCagr(3));
-  setReturnText("ret5y", calcCagr(5));
-}
-
-function setReturnText(id, val) {
-  const el = document.getElementById(id);
-  el.textContent = val;
-  el.className = val.startsWith("-") ? "text-red" : (val === "N/A" ? "" : "text-green");
-}
-
-// 5. Render Chart.js Graph
-function renderChart(days) {
+// 4. हिस्टोरिकल NAV चार्ट (1Y, 3Y, 5Y, MAX)
+function renderNavChart(days) {
   if (!currentHistory.length) return;
-  let filtered = currentHistory;
-  if (days > 0) {
-    const approxPoints = Math.round((days / 365) * 245);
-    filtered = currentHistory.slice(-approxPoints);
-  }
+  const approxEntries = days === 0 ? currentHistory.length : Math.min(currentHistory.length, Math.round(days * 0.68));
+  const sliced = currentHistory.slice(0, approxEntries).reverse();
 
   const ctx = document.getElementById("navChart").getContext("2d");
   if (navChartInstance) navChartInstance.destroy();
@@ -161,16 +122,16 @@ function renderChart(days) {
   navChartInstance = new Chart(ctx, {
     type: "line",
     data: {
-      labels: filtered.map(d => d.date),
+      labels: sliced.map(d => d.date),
       datasets: [{
         label: "NAV (₹)",
-        data: filtered.map(d => d.nav),
-        borderColor: "#0f2942",
-        backgroundColor: "rgba(15, 41, 66, 0.08)",
+        data: sliced.map(d => parseFloat(d.nav)),
+        borderColor: "#eab308",
+        backgroundColor: "rgba(234, 179, 8, 0.12)",
+        fill: true,
         borderWidth: 2,
         pointRadius: 0,
-        fill: true,
-        tension: 0.15
+        tension: 0.25
       }]
     },
     options: {
@@ -178,8 +139,8 @@ function renderChart(days) {
       maintainAspectRatio: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { ticks: { maxTicksLimit: 8 } },
-        y: { beginAtZero: false }
+        x: { ticks: { color: "#94a3b8", maxTicksLimit: 6 }, grid: { display: false } },
+        y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
       }
     }
   });
@@ -189,35 +150,46 @@ document.querySelectorAll(".range-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
-    renderChart(parseInt(btn.dataset.days, 10));
+    renderNavChart(parseInt(btn.dataset.days));
   });
 });
 
-// 6. WhatsApp Report Share
-document.getElementById("shareWhatsappBtn").addEventListener("click", () => {
-  if (!selectedFundInfo.name) return;
-  const text = `*VIJORA WEALTH - Fund Snapshot*%0A%0A*Fund:* ${selectedFundInfo.name}%0A*Latest NAV:* ₹${selectedFundInfo.nav} (${selectedFundInfo.date})%0A*Fund Size (AUM):* ${selectedFundInfo.aum}%0A*1Y Return:* ${document.getElementById("ret1y").textContent}%0A*3Y Return:* ${document.getElementById("ret3y").textContent}%0A*5Y Return:* ${document.getElementById("ret5y").textContent}%0A%0ACheck live charts on: https://vijorawealth.com`;
-  window.open(`https://wa.me{text}`, "_blank");
-});
+// 5. SIP और Lumpsum कैलकुलेटर
+function calculateWealth() {
+  const amt = parseFloat(document.getElementById("calcAmount").value) || 0;
+  const rate = (parseFloat(document.getElementById("calcRate").value) || 0) / 100;
+  const yrs = parseFloat(document.getElementById("calcYears").value) || 0;
 
-// 7. SIP & Lumpsum Calculator
-let calcMode = "sip";
-const tabSip = document.getElementById("tabSip");
-const tabLumpsum = document.getElementById("tabLumpsum");
+  let invested = 0, total = 0;
+  if (calcMode === "sip") {
+    const months = yrs * 12;
+    const mRate = rate / 12;
+    invested = amt * months;
+    total = mRate > 0 ? amt * ((Math.pow(1 + mRate, months) - 1) / mRate) * (1 + mRate) : invested;
+  } else {
+    invested = amt;
+    total = amt * Math.pow(1 + rate, yrs);
+  }
 
-tabSip.addEventListener("click", () => {
+  const fmt = (val) => "₹" + Math.round(val).toLocaleString("en-IN");
+  document.getElementById("resInvested").innerText = fmt(invested);
+  document.getElementById("resGains").innerText = fmt(total - invested);
+  document.getElementById("resTotal").innerText = fmt(total);
+}
+
+document.getElementById("tabSip").addEventListener("click", (e) => {
   calcMode = "sip";
-  tabSip.classList.add("active");
-  tabLumpsum.classList.remove("active");
-  document.getElementById("amountLabel").textContent = "Monthly Investment (₹)";
+  e.target.classList.add("active");
+  document.getElementById("tabLumpsum").classList.remove("active");
+  document.getElementById("amountLabel").innerText = "Monthly Investment (₹)";
   calculateWealth();
 });
 
-tabLumpsum.addEventListener("click", () => {
+document.getElementById("tabLumpsum").addEventListener("click", (e) => {
   calcMode = "lumpsum";
-  tabLumpsum.classList.add("active");
-  tabSip.classList.remove("active");
-  document.getElementById("amountLabel").textContent = "One-Time Investment (₹)";
+  e.target.classList.add("active");
+  document.getElementById("tabSip").classList.remove("active");
+  document.getElementById("amountLabel").innerText = "One-Time Lumpsum Amount (₹)";
   calculateWealth();
 });
 
@@ -225,40 +197,22 @@ tabLumpsum.addEventListener("click", () => {
   document.getElementById(id).addEventListener("input", calculateWealth);
 });
 
-function calculateWealth() {
-  const P = parseFloat(document.getElementById("calcAmount").value) || 0;
-  const r = parseFloat(document.getElementById("calcRate").value) || 0;
-  const t = parseFloat(document.getElementById("calcYears").value) || 0;
+// 6. WhatsApp शेयर और संपर्क फ़ॉर्म
+document.getElementById("shareWhatsappBtn").addEventListener("click", () => {
+  const text = `*VIJORA WEALTH - Fund Report*\n\n*Scheme:* ${currentSchemeInfo.name}\n*Code:* ${currentSchemeInfo.code}\n*Latest NAV:* ₹${currentSchemeInfo.nav} (${currentSchemeInfo.date})\n*Fund Size (AUM):* ${currentSchemeInfo.aum}\n*1Y / 3Y / 5Y CAGR:* ${document.getElementById("ret1y").innerText} / ${document.getElementById("ret3y").innerText} / ${document.getElementById("ret5y").innerText}`;
+  window.open(`https://wa.me{WA_NUMBER}?text=${encodeURIComponent(text)}`, "_blank");
+});
 
-  let invested = 0, total = 0;
-  if (calcMode === "sip") {
-    const i = r / 12 / 100;
-    const n = t * 12;
-    invested = P * n;
-    total = i > 0 ? P * ((Math.pow(1 + i, n) - 1) / i) * (1 + i) : invested;
-  } else {
-    invested = P;
-    total = P * Math.pow(1 + r / 100, t);
-  }
-
-  const gains = Math.max(0, total - invested);
-  document.getElementById("resInvested").textContent = `₹${Math.round(invested).toLocaleString("en-IN")}`;
-  document.getElementById("resGains").textContent = `₹${Math.round(gains).toLocaleString("en-IN")}`;
-  document.getElementById("resTotal").textContent = `₹${Math.round(total).toLocaleString("en-IN")}`;
-}
-
-// 8. Contact Form -> WhatsApp Lead
 document.getElementById("enquiryForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const name = document.getElementById("clientName").value;
   const phone = document.getElementById("clientPhone").value;
   const interest = document.getElementById("clientInterest").value;
   const msg = document.getElementById("clientMsg").value;
-  const waText = `Hello Vijora Wealth,%0AName: ${name}%0AMobile: ${phone}%0AInterested in: ${interest}%0AMessage: ${msg}`;
-  window.open(`https://wa.me{WHATSAPP_NUMBER}?text=${waText}`, "_blank");
+  const text = `*New Enquiry - VIJORA WEALTH*\n\n*Name:* ${name}\n*Phone:* ${phone}\n*Interest:* ${interest}\n*Message:* ${msg}`;
+  window.open(`https://wa.me{WA_NUMBER}?text=${encodeURIComponent(text)}`, "_blank");
 });
 
-window.addEventListener("DOMContentLoaded", () => {
-  initApp();
-  calculateWealth();
-});
+// शुरुआत करें
+initDatabase();
+calculateWealth();
