@@ -1,42 +1,17 @@
-const API_HOST = "https://mfapi.in";
-const API_BASE = API_HOST + "/mf";
+const MF_HOST = "api.mfapi.in";
+const API_BASE = "https://" + MF_HOST + "/mf";
 
-let localSchemes = [];
 let currentHistory = [];
 let navChartInstance = null;
 let searchTimer = null;
 
-// 1. शुरुआत: डिफ़ॉल्ट फंड लोड करें और बैकग्राउंड में nav_data.json भी लाएं
+// 1. तेज़ शुरुआत: सीधे डिफ़ॉल्ट फंड लोड करें
 function initNavExplorer() {
-  document.getElementById("data-status").innerText = "Live AMFI Search Ready • Type any fund name below";
+  document.getElementById("data-status").innerText = "Live AMFI Search Ready • Instant NAV & Returns";
   loadFundDetails("122639"); // Parag Parikh Flexi Cap Fund
-
-  setTimeout(loadLocalDatabase, 1000);
 }
 
-async function loadLocalDatabase() {
-  if (localSchemes.length > 0) return;
-  try {
-    const res = await fetch("nav_data.json");
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        localSchemes = data;
-        document.getElementById("data-status").innerText = `Live Database Ready • ${localSchemes.length.toLocaleString("en-IN")} Schemes`;
-        updateAumFromLocal("122639");
-      }
-    }
-  } catch (e) {}
-}
-
-function updateAumFromLocal(code) {
-  const match = localSchemes.find(s => String(s.c) === String(code));
-  if (match && match.a) {
-    document.getElementById("fundAum").innerText = match.a;
-  }
-}
-
-// 2. फेल-प्रूफ फंड सर्च (लोकल JSON + लाइव MFAPI)
+// 2. लाइव सर्च (सीधे api.mfapi.in/mf/search से)
 const searchInput = document.getElementById("fundSearchInput");
 const searchDropdown = document.getElementById("searchResults");
 
@@ -52,66 +27,26 @@ searchInput.addEventListener("input", (e) => {
   searchDropdown.innerHTML = `<div class="search-item"><span>Searching "${rawQuery}"...</span></div>`;
 
   searchTimer = setTimeout(async () => {
-    const keywords = rawQuery.toLowerCase().split(/\s+/);
-    let matches = [];
+    try {
+      const res = await fetch(API_BASE + "/search?q=" + encodeURIComponent(rawQuery));
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const apiList = await res.json();
 
-    if (localSchemes.length > 0) {
-      matches = localSchemes
-        .filter(s => {
-          const name = (s.n || "").toLowerCase();
-          const code = String(s.c || "");
-          return keywords.every(kw => name.includes(kw) || code.includes(kw));
-        })
-        .slice(0, 15)
-        .map(s => ({
-          code: String(s.c),
-          name: s.n,
-          aum: s.a || "As per Factsheet"
-        }));
-    }
-
-    if (matches.length === 0) {
-      try {
-        const res = await fetch(`${API_BASE}/search?q=${encodeURIComponent(rawQuery)}`);
-        if (!res.ok) throw new Error("Status " + res.status);
-        const apiList = await res.json();
-
-        matches = apiList.slice(0, 15).map(s => {
-          const foundLocal = localSchemes.find(x => String(x.c) === String(s.schemeCode));
-          return {
-            code: String(s.schemeCode),
-            name: s.schemeName,
-            aum: foundLocal ? foundLocal.a : "Live AMFI Feed"
-          };
-        });
-      } catch (err) {
-        await loadLocalDatabase();
-        if (localSchemes.length > 0) {
-          matches = localSchemes
-            .filter(s => keywords.every(kw => (s.n || "").toLowerCase().includes(kw)))
-            .slice(0, 15)
-            .map(s => ({ code: String(s.c), name: s.n, aum: s.a || "As per Factsheet" }));
-        }
-
-        if (matches.length === 0) {
-          searchDropdown.innerHTML = `<div class="search-item"><span>No matching funds found. Try typing HDFC or SBI.</span></div>`;
-          return;
-        }
+      if (!Array.isArray(apiList) || apiList.length === 0) {
+        searchDropdown.innerHTML = `<div class="search-item"><span>No funds found for "${rawQuery}"</span></div>`;
+        return;
       }
-    }
 
-    if (matches.length === 0) {
-      searchDropdown.innerHTML = `<div class="search-item"><span>No matching funds found for "${rawQuery}"</span></div>`;
-      return;
+      searchDropdown.innerHTML = apiList.slice(0, 15).map(s => `
+        <div class="search-item" onclick="selectScheme('${s.schemeCode}')">
+          <span>${s.schemeName}</span>
+          <small>Code: ${s.schemeCode}</small>
+        </div>
+      `).join("");
+    } catch (err) {
+      searchDropdown.innerHTML = `<div class="search-item"><span>Live server busy. Please try again.</span></div>`;
     }
-
-    searchDropdown.innerHTML = matches.map(m => `
-      <div class="search-item" onclick="selectScheme('${m.code}')">
-        <span>${m.name}</span>
-        <small>${m.aum}</small>
-      </div>
-    `).join("");
-  }, 200);
+  }, 250);
 });
 
 document.addEventListener("click", (e) => {
@@ -125,7 +60,7 @@ window.selectScheme = (code) => {
   loadFundDetails(code);
 };
 
-// 3. फंड का पूरा NAV डेटा और 1Y/3Y/5Y रिटर्न लोड करना
+// 3. फंड की पूरी जानकारी, NAV और 1Y/3Y/5Y रिटर्न लोड करना
 function calculateCAGR(latest, past, years) {
   if (!past || past <= 0) return "N/A";
   const cagr = (Math.pow(latest / past, 1 / years) - 1) * 100;
@@ -135,13 +70,10 @@ function calculateCAGR(latest, past, years) {
 async function loadFundDetails(code) {
   const dashboard = document.getElementById("fundDashboard");
   dashboard.classList.remove("hidden");
-
-  const localMatch = localSchemes.find(s => String(s.c) === String(code));
-  document.getElementById("fundAum").innerText = localMatch ? localMatch.a : "As per Factsheet";
-  document.getElementById("fundName").innerText = localMatch ? localMatch.n : "Loading fund details...";
+  document.getElementById("fundName").innerText = "Loading fund details...";
 
   try {
-    const res = await fetch(`${API_BASE}/${code}`);
+    const res = await fetch(API_BASE + "/" + code);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const json = await res.json();
 
@@ -160,6 +92,7 @@ async function loadFundDetails(code) {
     document.getElementById("fundHouse").innerText = meta.fund_house;
     document.getElementById("navDate").innerText = currentHistory[0].date;
     document.getElementById("latestNav").innerText = latest.toFixed(2);
+    document.getElementById("fundAum").innerText = "As per Factsheet";
     document.getElementById("fundExpense").innerText = meta.scheme_name?.toLowerCase().includes("direct")
       ? "Direct Plan (Low TER)"
       : "Regular Plan";
@@ -170,13 +103,7 @@ async function loadFundDetails(code) {
 
     renderNavChart(1825);
   } catch (err) {
-    if (localMatch) {
-      document.getElementById("fundCode").innerText = code;
-      document.getElementById("navDate").innerText = localMatch.d || "--";
-      document.getElementById("latestNav").innerText = localMatch.v || "0.00";
-    } else {
-      document.getElementById("fundName").innerText = "Unable to fetch live data. Please refresh.";
-    }
+    document.getElementById("fundName").innerText = "Unable to load fund data. Please refresh.";
   }
 }
 
