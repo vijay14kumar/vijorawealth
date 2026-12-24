@@ -27,7 +27,6 @@ async function fetchWithRetry(url, retries = 3, delay = 1200, timeout = 8000) {
       if (attempt === retries) {
         throw new Error("API सर्वर अभी व्यस्त है, कृपया थोड़ी देर बाद पुनः प्रयास करें।");
       }
-      // अगला प्रयास करने से पहले थोड़ा रुकें
       await new Promise((res) => setTimeout(res, delay * attempt));
     }
   }
@@ -67,22 +66,18 @@ async function loadMutualFundData(schemeCode, onLatestReady, onHistoryReady, onE
   const historyCacheKey = `mf_history_${schemeCode}`;
 
   try {
-    // स्टेप 1: पहले हल्का Latest NAV लोड करें
     let latestData = getCachedData(latestCacheKey);
     if (!latestData) {
       latestData = await fetchWithRetry(`${MF_API_BASE}/${schemeCode}/latest`, 3, 1000, 6000);
       setCachedData(latestCacheKey, latestData);
     }
-    // UI पर तुरंत ताज़ा NAV और फंड का नाम दिखा दें
     if (onLatestReady) onLatestReady(latestData);
 
-    // स्टेप 2: अब बैकग्राउंड में चार्ट और रिटर्न के लिए Full History लोड करें
     let historyData = getCachedData(historyCacheKey);
     if (!historyData) {
       historyData = await fetchWithRetry(`${MF_API_BASE}/${schemeCode}`, 3, 1500, 12000);
       setCachedData(historyCacheKey, historyData);
     }
-    // चार्ट और रिटर्न कैलकुलेशन अपडेट करें
     if (onHistoryReady) onHistoryReady(historyData);
 
   } catch (err) {
@@ -91,7 +86,7 @@ async function loadMutualFundData(schemeCode, onLatestReady, onHistoryReady, onE
 }
 
 
-const WHATSAPP_NUMBER = "919608888804"; // यहाँ अपना 10 अंकों का WhatsApp नंबर (91 के साथ) डालें
+const WHATSAPP_NUMBER = "919608888804";
 const MF_HOST = ["https:/", "api.mfapi.in", "mf"].join("/");
 const WA_HOST = ["https:/", "wa.me"].join("/");
 
@@ -107,10 +102,8 @@ async function initMutualFunds() {
   statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
   statusEl.style.color = "#d97706";
 
-  // स्थानीय nav_data.json को बैकग्राउंड में लोड करें
   loadLocalBackupJson();
 
-  // सभी स्कीमों की मास्टर लिस्ट लोड करें (डिफ़ॉल्ट फंड लोड नहीं किया गया है)
   for (let i = 1; i <= 3; i++) {
     try {
       const saved = localStorage.getItem("vw_master_schemes_v5");
@@ -257,7 +250,6 @@ function selectQuickFund(code) {
 async function loadSchemeDetails(code) {
   code = String(code);
 
-  // क्लाइंट द्वारा सर्च या क्लिक करते ही रिपोर्ट कार्ड को स्क्रीन पर दिखाएं
   const reportBox = document.getElementById("scheme-report-area");
   if (reportBox) reportBox.style.display = "block";
 
@@ -594,7 +586,7 @@ if (waShareBtn) {
   });
 }
 
-// ==================== 6. NFO & NCD DATA MANAGER ====================
+// ==================== 6. NFO & MANUAL NCD DATA MANAGER ====================
 const activeNFOs = [
   {
     amc: "Motilal Oswal Mutual Fund",
@@ -634,49 +626,16 @@ const activeNFOs = [
   }
 ];
 
-const defaultNCDs = [
-  {
-    issuer: "ICL Fincorp Ltd.",
-    name: "ICL Fincorp Secured NCD Issue",
-    rating: "BBB / Stable (IND)",
-    coupon: "10.47% - 12.25% p.a.",
-    tenure: "13 / 24 / 36 / 60 Months",
-    minInvest: "₹10,000 (10 Bonds)",
-    security: "Secured NCD",
-    status: "● Open till 01 Jan 2027"
-  },
-  {
-    issuer: "Muthoot Fincorp Ltd.",
-    name: "Muthoot Fincorp Secured NCD Tranche II",
-    rating: "AA+ / Stable (BWR)",
-    coupon: "9.09% - 9.45% p.a.",
-    tenure: "24 / 36 / 60 Months",
-    minInvest: "₹10,000",
-    security: "Secured NCD",
-    status: "● Secondary / Bond Desk"
-  },
-  {
-    issuer: "Adani Enterprises Ltd.",
-    name: "Adani Enterprises Secured NCD Series",
-    rating: "AA / Stable (CARE/ICRA)",
-    coupon: "8.99% - 9.25% p.a.",
-    tenure: "36 / 60 Months",
-    minInvest: "₹10,000",
-    security: "Secured NCD",
-    status: "● Listed on BSE/NSE"
-  }
-];
-
-// ncds.json से मैन्युअल बॉन्ड्स लोड करके defaultNCDs के साथ मर्ज करने वाला फ़ंक्शन
-async function fetchCustomNCDs() {
+// केवल आपकी ncds.json फ़ाइल से मैन्युअल बॉन्ड्स लोड करने वाला फ़ंक्शन
+async function fetchManualNCDs() {
   try {
     const res = await fetch(`./ncds.json?t=${Date.now()}`);
-    if (!res.ok) return defaultNCDs;
+    if (!res.ok) return [];
 
     const json = await res.json();
     const customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
 
-    const normalizedCustom = customList.map(item => ({
+    return customList.map(item => ({
       issuer: item.issuer || item.name || "Corporate Issuer",
       name: item.name || item.issuer || "Secured NCD Issue",
       rating: item.rating || "Rated NCD",
@@ -688,12 +647,9 @@ async function fetchCustomNCDs() {
         ? (item.status.startsWith("●") ? item.status : `● ${item.status}`)
         : "● Active / Bond Desk"
     }));
-
-    // पहले आपके नए ncds.json वाले बॉन्ड्स दिखेंगे, फिर डिफ़ॉल्ट बॉन्ड्स
-    return [...normalizedCustom, ...defaultNCDs];
   } catch (err) {
-    console.warn("ncds.json load warning, using default NCDs:", err);
-    return defaultNCDs;
+    console.warn("ncds.json load error:", err);
+    return [];
   }
 }
 
@@ -728,8 +684,13 @@ async function renderOpportunities() {
   }
 
   if (ncdGrid) {
-    const mergedNCDs = await fetchCustomNCDs();
-    ncdGrid.innerHTML = mergedNCDs.map(ncd => {
+    const manualNCDs = await fetchManualNCDs();
+    if (manualNCDs.length === 0) {
+      ncdGrid.innerHTML = `<p style="color:#64748b; padding:12px;">Abhi koi active NCD issue list nahi hai.</p>`;
+      return;
+    }
+
+    ncdGrid.innerHTML = manualNCDs.map(ncd => {
       const msg = encodeURIComponent(`Namaste Vijora Wealth, mujhe *${ncd.name}* (${ncd.coupon}) NCD me invest karna hai.`);
       return `
         <div class="opp-card">
