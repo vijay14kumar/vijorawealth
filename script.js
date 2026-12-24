@@ -138,7 +138,7 @@ async function initMutualFunds() {
         const parsed = JSON.parse(saved);
         if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
           mergeSchemeLists(parsed.data);
-          statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! फण्ड का नाम टाइप करें.`;
+          statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type The Fund Name.`;
           statusEl.style.color = "#059669";
           return;
         }
@@ -149,7 +149,7 @@ async function initMutualFunds() {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 5000) {
         mergeSchemeLists(data);
-        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! फण्ड का नाम टाइप करें.`;
+        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type The Fund Name`;
         statusEl.style.color = "#059669";
         try {
           localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data }));
@@ -160,7 +160,7 @@ async function initMutualFunds() {
       await new Promise(r => setTimeout(r, 1500));
     }
   }
-  statusEl.textContent = "✓ Live Search Ready! फण्ड का नाम टाइप करें.";
+  statusEl.textContent = "✓ Live Search Ready! Type The Fund Name";
   statusEl.style.color = "#059669";
 }
 
