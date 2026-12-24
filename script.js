@@ -1,179 +1,778 @@
-const MFAPI_BASE = 'https://mfapi.in';
-let allSchemes = [];
-let currentChart = null;
-let selectedFundData = null;
+// ==================== 0. TAB SWITCHING (LIVE MF / NFO / NCD) ====================
+function switchSection(tabName) {
+  // 1. Teeno sections ko hide karein
+  const secMf = document.getElementById("section-mf");
+  const secNfo = document.getElementById("section-nfo");
+  const secNcd = document.getElementById("section-ncd");
 
-// ==========================================
-// 1. TAB SWITCHING LOGIC (YELLOW & SEPARATE)
-// ==========================================
-function switchVijoraTab(tabName) {
-    // Sabhi sections ko hide karein
-    document.getElementById('sec-mf').style.display = 'none';
-    document.getElementById('sec-nfo').style.display = 'none';
-    document.getElementById('sec-ncd').style.display = 'none';
+  if (secMf) secMf.style.display = "none";
+  if (secNfo) secNfo.style.display = "none";
+  if (secNcd) secNcd.style.display = "none";
 
-    // Sabhi buttons se yellow class ('active-tab') hatayein
-    document.getElementById('btn-mf').classList.remove('active-tab');
-    document.getElementById('btn-nfo').classList.remove('active-tab');
-    document.getElementById('btn-ncd').classList.remove('active-tab');
+  // 2. Teeno buttons se 'active' (Gold/Yellow) class hatayein
+  const tabMf = document.getElementById("tab-mf");
+  const tabNfo = document.getElementById("tab-nfo");
+  const tabNcd = document.getElementById("tab-ncd");
 
-    // Sirf selected section dikhayein aur uske button ko yellow karein
-    document.getElementById('sec-' + tabName).style.display = 'block';
-    document.getElementById('btn-' + tabName).classList.add('active-tab');
+  if (tabMf) tabMf.classList.remove("active");
+  if (tabNfo) tabNfo.classList.remove("active");
+  if (tabNcd) tabNcd.classList.remove("active");
+
+  // 3. Jis button par click hua hai use Gold/Yellow karein aur sirf uska section dikhayein
+  const activeSection = document.getElementById("section-" + tabName);
+  const activeTab = document.getElementById("tab-" + tabName);
+
+  if (activeSection) activeSection.style.display = "block";
+  if (activeTab) activeTab.classList.add("active");
 }
 
 // ==========================================
-// 2. LOAD ALL MUTUAL FUND SCHEMES
+// 1. कैश और API कॉन्फ़िगरेशन (1 घंटे का कैश)
 // ==========================================
-async function loadAllSchemes() {
-    const statusMsg = document.getElementById('status-msg');
-    try {
-        const cached = localStorage.getItem('vw_mf_schemes');
-        if (cached) {
-            allSchemes = JSON.parse(cached);
-            statusMsg.innerText = `All ${allSchemes.length.toLocaleString()} Schemes Ready! Fund ka naam type karein.`;
-            return;
-        }
+const CACHE_DURATION = 60 * 60 * 1000;
+const MF_API_BASE = "https://mfapi.in";
 
-        const res = await fetch(`${MFAPI_BASE}/mf`);
-        allSchemes = await res.json();
-        localStorage.setItem('vw_mf_schemes', JSON.stringify(allSchemes));
-        statusMsg.innerText = `All ${allSchemes.length.toLocaleString()} Schemes Ready! Fund ka naam type karein.`;
+/**
+ * टाइमआउट और ऑटो-रीट्राई के साथ सुरक्षित Fetch फ़ंक्शन
+ */
+async function fetchWithRetry(url, retries = 3, delay = 1200, timeout = 8000) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (!response.ok) {
+        throw new Error(`HTTP त्रुटि: ${response.status}`);
+      }
+      return await response.json();
     } catch (error) {
-        statusMsg.innerText = 'Schemes load karne mein dikkat aayi. Kripya page refresh karein.';
+      clearTimeout(timer);
+      console.warn(`प्रयास ${attempt}/${retries} विफल (${url}):`, error.message);
+
+      if (attempt === retries) {
+        throw new Error("API सर्वर अभी व्यस्त है, कृपया थोड़ी देर बाद पुनः प्रयास करें।");
+      }
+      await new Promise((res) => setTimeout(res, delay * attempt));
     }
+  }
 }
 
-// ==========================================
-// 3. SEARCH & FILTER FUNDS
-// ==========================================
-function filterFunds() {
-    const input = document.getElementById('mf-search-input').value.toLowerCase().trim();
-    const list = document.getElementById('mf-suggestions');
-    list.innerHTML = '';
-
-    if (input.length < 3) {
-        list.style.display = 'none';
-        return;
+/**
+ * LocalStorage से कैश डेटा पढ़ने और सेव करने के लिए हेल्पर फ़ंक्शन्स
+ */
+function getCachedData(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Date.now() - parsed.timestamp < CACHE_DURATION) {
+      return parsed.data;
     }
-
-    const keywords = input.split(' ').filter(k => k.length > 0);
-    const matches = allSchemes.filter(scheme => {
-        const name = scheme.schemeName.toLowerCase();
-        return keywords.every(word => name.includes(word));
-    }).slice(0, 25);
-
-    if (matches.length === 0) {
-        list.style.display = 'none';
-        return;
-    }
-
-    matches.forEach(fund => {
-        const li = document.createElement('li');
-        li.textContent = fund.schemeName;
-        li.onclick = () => selectFund(fund.schemeCode);
-        list.appendChild(li);
-    });
-
-    list.style.display = 'block';
+    localStorage.removeItem(key);
+  } catch (e) {
+    console.warn("Cache read error:", e);
+  }
+  return null;
 }
 
-// ==========================================
-// 4. FETCH FUND NAV & RENDER CHART
-// ==========================================
-async function selectFund(schemeCode) {
-    document.getElementById('mf-suggestions').style.display = 'none';
-    const statusMsg = document.getElementById('status-msg');
-    statusMsg.innerText = 'Latest NAV aur data load ho raha hai...';
+function setCachedData(key, data) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ timestamp: Date.now(), data }));
+  } catch (e) {
+    console.warn("Cache save error:", e);
+  }
+}
 
+/**
+ * मुख्य फ़ंक्शन: पहले तेज़ Latest NAV लोड करें, फिर चार्ट के लिए Full History लोड करें
+ */
+async function loadMutualFundData(schemeCode, onLatestReady, onHistoryReady, onError) {
+  const latestCacheKey = `mf_latest_${schemeCode}`;
+  const historyCacheKey = `mf_history_${schemeCode}`;
+
+  try {
+    let latestData = getCachedData(latestCacheKey);
+    if (!latestData) {
+      latestData = await fetchWithRetry(`${MF_API_BASE}/${schemeCode}/latest`, 3, 1000, 6000);
+      setCachedData(latestCacheKey, latestData);
+    }
+    if (onLatestReady) onLatestReady(latestData);
+
+    let historyData = getCachedData(historyCacheKey);
+    if (!historyData) {
+      historyData = await fetchWithRetry(`${MF_API_BASE}/${schemeCode}`, 3, 1500, 12000);
+      setCachedData(historyCacheKey, historyData);
+    }
+    if (onHistoryReady) onHistoryReady(historyData);
+
+  } catch (err) {
+    if (onError) onError(err.message);
+  }
+}
+
+const WHATSAPP_NUMBER = "919608888804";
+const MF_HOST = ["https:/", "api.mfapi.in", "mf"].join("/");
+const WA_HOST = ["https:/", "wa.me"].join("/");
+
+let allSchemes = [];
+let localNavMap = {};
+let schemeCache = {};
+let currentNavHistory = [];
+
+// ==================== 1. INITIALIZE SEARCH (NO DEFAULT SCHEME LOAD) ====================
+async function initMutualFunds() {
+  const statusEl = document.getElementById("search-status");
+  if (!statusEl) return;
+  statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
+  statusEl.style.color = "#d97706";
+
+  loadLocalBackupJson();
+
+  for (let i = 1; i <= 3; i++) {
     try {
-        const res = await fetch(`${MFAPI_BASE}/mf/${schemeCode}`);
-        const data = await res.json();
-
-        if (!data || !data.data || data.data.length === 0) {
-            statusMsg.innerText = 'Is fund ka data abhi uplabdh nahi hai.';
-            return;
+      const saved = localStorage.getItem("vw_master_schemes_v5");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
+          mergeSchemeLists(parsed.data);
+          statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! फण्ड का नाम टाइप करें.`;
+          statusEl.style.color = "#059669";
+          return;
         }
+      }
 
-        selectedFundData = data;
-        const latest = data.data[0];
-
-        document.getElementById('fund-name').innerText = data.meta.scheme_name;
-        document.getElementById('fund-category').innerText = data.meta.scheme_category || 'Mutual Fund';
-        document.getElementById('fund-nav').innerText = `₹${parseFloat(latest.nav).toFixed(2)}`;
-        document.getElementById('fund-date').innerText = `Date: ${latest.date}`;
-
-        document.getElementById('mf-result-card').style.display = 'block';
-        statusMsg.innerText = 'Fund details loaded!';
-
-        renderNavChart(data.data.slice(0, 30).reverse());
-        calculateReturn();
-    } catch (err) {
-        statusMsg.innerText = 'Server busy hai, kripya dobara try karein.';
+      const res = await fetch(MF_HOST);
+      if (!res.ok) throw new Error("Fetch failed");
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 5000) {
+        mergeSchemeLists(data);
+        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! फण्ड का नाम टाइप करें.`;
+        statusEl.style.color = "#059669";
+        try {
+          localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data }));
+        } catch (e) {}
+        return;
+      }
+    } catch (e) {
+      await new Promise(r => setTimeout(r, 1500));
     }
+  }
+  statusEl.textContent = "✓ Live Search Ready! फण्ड का नाम टाइप करें.";
+  statusEl.style.color = "#059669";
 }
 
-function renderNavChart(navHistory) {
-    const ctx = document.getElementById('navChart').getContext('2d');
-    if (currentChart) {
-        currentChart.destroy();
+async function loadLocalBackupJson() {
+  try {
+    const res = await fetch("./nav_data.json?v=" + new Date().toISOString().slice(0, 10));
+    if (!res.ok) return;
+    const json = await res.json();
+    if (!json) return;
+
+    if (Array.isArray(json)) {
+      json.forEach(item => {
+        const code = String(item.schemeCode || item.code || item.scheme_code || "");
+        const name = item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
+        if (code) {
+          localNavMap[code] = item;
+          if (name) allSchemes.push({ schemeCode: code, schemeName: name });
+        }
+      });
+    } else if (typeof json === "object") {
+      const source = json.schemes || json.data || json;
+      Object.keys(source).forEach(k => {
+        const val = source[k];
+        const code = String(val.schemeCode || val.code || k);
+        const name = val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name);
+        localNavMap[code] = val;
+        if (name) allSchemes.push({ schemeCode: code, schemeName: name });
+      });
+    }
+  } catch (e) {}
+}
+
+function mergeSchemeLists(apiList) {
+  const existingCodes = new Set(allSchemes.map(s => String(s.schemeCode)));
+  for (const item of apiList) {
+    if (!existingCodes.has(String(item.schemeCode))) {
+      allSchemes.push(item);
+    }
+  }
+}
+
+// ==================== 2. SEARCH LOGIC ====================
+let searchTimeout = null;
+const searchInput = document.getElementById("fund-search");
+const dropdown = document.getElementById("search-results");
+
+if (searchInput && dropdown) {
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimeout);
+    const query = searchInput.value.trim();
+
+    if (query.length < 2) {
+      dropdown.style.display = "none";
+      return;
     }
 
-    currentChart = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: navHistory.map(item => item.date),
-            datasets: [{
-                label: 'NAV (₹)',
-                data: navHistory.map(item => parseFloat(item.nav)),
-                borderColor: '#facc15',
-                backgroundColor: 'rgba(250, 204, 21, 0.15)',
-                borderWidth: 2,
-                fill: true,
-                tension: 0.3
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { labels: { color: '#ffffff' } }
-            },
-            scales: {
-                x: { ticks: { color: '#94a3b8' } },
-                y: { ticks: { color: '#94a3b8' } }
-            }
+    const words = query.toLowerCase().split(/\s+/);
+
+    if (allSchemes.length > 0) {
+      const matches = allSchemes
+        .filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)))
+        .slice(0, 60);
+      renderSearchDropdown(matches);
+      return;
+    }
+
+    dropdown.innerHTML = `<div class="search-item">🔍 Searching "${query}"...</div>`;
+    dropdown.style.display = "block";
+
+    searchTimeout = setTimeout(async () => {
+      try {
+        const res = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(query)}`);
+        let apiMatches = await res.json();
+        if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
+          const res2 = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(words[0])}`);
+          const broad = await res2.json();
+          apiMatches = broad.filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)));
         }
+        renderSearchDropdown((apiMatches || []).slice(0, 60));
+      } catch (err) {
+        dropdown.innerHTML = `<div class="search-item">⚠ Server thoda slow hai, 2 second baad try karein</div>`;
+      }
+    }, 250);
+  });
+}
+
+function renderSearchDropdown(list) {
+  if (!dropdown) return;
+  if (!list || list.length === 0) {
+    dropdown.innerHTML = `<div class="search-item">Koi scheme nahi mili — spelling check karein</div>`;
+  } else {
+    dropdown.innerHTML = list
+      .map(m => `<div class="search-item" onclick="selectScheme('${m.schemeCode}')">${m.schemeName}</div>`)
+      .join("");
+  }
+  dropdown.style.display = "block";
+}
+
+document.addEventListener("click", (e) => {
+  if (dropdown && !e.target.closest(".search-wrapper")) dropdown.style.display = "none";
+});
+
+function selectScheme(code) {
+  if (dropdown) dropdown.style.display = "none";
+  if (searchInput) searchInput.value = "";
+  loadSchemeDetails(code);
+}
+
+function selectQuickFund(code) {
+  loadSchemeDetails(code);
+}
+
+// ==================== 3. LOAD SCHEME ONLY WHEN CLIENT SEARCHES/CLICKS ====================
+async function loadSchemeDetails(code) {
+  code = String(code);
+
+  const reportBox = document.getElementById("scheme-report-area");
+  if (reportBox) reportBox.style.display = "block";
+
+  if (schemeCache[code]) {
+    applySchemeData(schemeCache[code]);
+    return;
+  }
+
+  const matchedScheme = allSchemes.find(s => String(s.schemeCode) === code);
+  if (matchedScheme) {
+    document.getElementById("scheme-name").textContent = matchedScheme.schemeName;
+  } else {
+    document.getElementById("scheme-name").textContent = "Loading scheme data...";
+  }
+  document.getElementById("latest-nav").textContent = "Loading…";
+
+  if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
+    schemeCache[code] = localNavMap[code];
+    applySchemeData(localNavMap[code]);
+    return;
+  }
+
+  const fallbackTimer = setTimeout(() => {
+    if (localNavMap[code]) {
+      const item = localNavMap[code];
+      const navVal = parseFloat(item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
+      const navDate = item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
+      const sCat = item.category || item.scheme_category || (item.meta && item.meta.scheme_category) || "Mutual Fund";
+      const sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
+
+      if (!isNaN(navVal)) {
+        document.getElementById("scheme-meta").textContent = `${sCat} · ${sAmc}`;
+        document.getElementById("latest-nav").textContent = `₹${navVal.toFixed(4)}`;
+        document.getElementById("nav-date").textContent = `As on ${navDate} (GitHub Cache)`;
+      }
+    }
+  }, 3500);
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 25000);
+      const res = await fetch(`${MF_HOST}/${code}`, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (!res.ok) throw new Error("Server busy");
+      const json = await res.json();
+      clearTimeout(fallbackTimer);
+
+      if (!json || !json.data || json.data.length === 0) return;
+
+      schemeCache[code] = json;
+      applySchemeData(json);
+      return;
+    } catch (e) {
+      if (attempt < 3) {
+        await new Promise(r => setTimeout(r, 1500));
+      } else {
+        clearTimeout(fallbackTimer);
+        if (!localNavMap[code]) {
+          document.getElementById("latest-nav").textContent = "Slow API";
+          document.getElementById("nav-date").textContent = "Click fund again to retry";
+        }
+      }
+    }
+  }
+}
+
+function applySchemeData(json) {
+  const meta = json.meta || {};
+  document.getElementById("scheme-name").textContent = meta.scheme_name || json.schemeName || "Mutual Fund Scheme";
+  document.getElementById("scheme-meta").textContent = `${meta.scheme_category || "Mutual Fund"} · ${meta.fund_house || "AMFI Verified"}`;
+
+  currentNavHistory = json.data
+    .map(d => {
+      const [dd, mm, yyyy] = d.date.split("-");
+      return {
+        dateStr: d.date,
+        dateObj: new Date(`${yyyy}-${mm}-${dd}`),
+        nav: parseFloat(d.nav)
+      };
+    })
+    .filter(d => !isNaN(d.nav))
+    .reverse();
+
+  document.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+  const defaultBtn = document.querySelector('.range-btn[data-range="1Y"]');
+  if (defaultBtn) defaultBtn.classList.add("active");
+
+  calculateMetrics();
+  renderSvgGraph("1Y");
+}
+
+function getNavDaysAgo(days) {
+  const latest = currentNavHistory[currentNavHistory.length - 1];
+  const targetTime = latest.dateObj.getTime() - days * 24 * 60 * 60 * 1000;
+  let closest = currentNavHistory[0];
+  for (let item of currentNavHistory) {
+    if (item.dateObj.getTime() <= targetTime) closest = item;
+    else break;
+  }
+  return closest;
+}
+
+function formatPct(val) {
+  if (val === null || isNaN(val)) return "—";
+  const sign = val >= 0 ? "+" : "";
+  return `${sign}${val.toFixed(2)}%`;
+}
+
+function calculateMetrics() {
+  const latest = currentNavHistory[currentNavHistory.length - 1];
+  const first = currentNavHistory[0];
+
+  document.getElementById("latest-nav").textContent = `₹${latest.nav.toFixed(4)}`;
+  document.getElementById("nav-date").textContent = `As on ${latest.dateStr}`;
+  document.getElementById("inception-date").textContent = `Since ${first.dateStr}`;
+
+  const oneYearAgoTime = latest.dateObj.getTime() - 365 * 24 * 60 * 60 * 1000;
+  const last1YData = currentNavHistory.filter(d => d.dateObj.getTime() >= oneYearAgoTime);
+  const navs1Y = last1YData.map(d => d.nav);
+  document.getElementById("week-52-range").textContent = `₹${Math.min(...navs1Y).toFixed(2)} / ₹${Math.max(...navs1Y).toFixed(2)}`;
+
+  const calcAbs = (days) => {
+    const old = getNavDaysAgo(days);
+    if (latest.dateObj.getTime() - old.dateObj.getTime() < days * 0.8 * 86400000) return null;
+    return ((latest.nav - old.nav) / old.nav) * 100;
+  };
+
+  const calcCagr = (years) => {
+    const days = years * 365.25;
+    const old = getNavDaysAgo(days);
+    const actualYears = (latest.dateObj - old.dateObj) / (365.25 * 86400000);
+    if (actualYears < years * 0.85) return null;
+    return (Math.pow(latest.nav / old.nav, 1 / actualYears) - 1) * 100;
+  };
+
+  const r1m = calcAbs(30), r3m = calcAbs(90), r6m = calcAbs(180), r1y = calcAbs(365);
+  const r3y = calcCagr(3), r5y = calcCagr(5);
+
+  const totalYears = (latest.dateObj - first.dateObj) / (365.25 * 86400000);
+  const rMax = totalYears >= 1
+    ? (Math.pow(latest.nav / first.nav, 1 / totalYears) - 1) * 100
+    : ((latest.nav - first.nav) / first.nav) * 100;
+
+  document.getElementById("top-1y-return").textContent = formatPct(r1y);
+  document.getElementById("return-max").textContent = `${formatPct(rMax)} ${totalYears >= 1 ? "CAGR" : ""}`;
+
+  document.getElementById("ret-1m").textContent = formatPct(r1m);
+  document.getElementById("ret-3m").textContent = formatPct(r3m);
+  document.getElementById("ret-6m").textContent = formatPct(r6m);
+  document.getElementById("ret-1y").textContent = formatPct(r1y);
+  document.getElementById("ret-3y").textContent = formatPct(r3y);
+  document.getElementById("ret-5y").textContent = formatPct(r5y);
+
+  const setLump = (id, ret, isCagr, yrs) => {
+    const el = document.getElementById(id);
+    if (ret === null) { el.textContent = "—"; return; }
+    const val = isCagr ? 100000 * Math.pow(1 + ret / 100, yrs) : 100000 * (1 + ret / 100);
+    el.textContent = `₹${Math.round(val).toLocaleString("en-IN")}`;
+  };
+  setLump("lump-1y", r1y, false, 1);
+  setLump("lump-3y", r3y, true, 3);
+  setLump("lump-5y", r5y, true, 5);
+}
+
+// ==================== 4. BUILT-IN INTERACTIVE SVG GRAPH ====================
+document.querySelectorAll(".range-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderSvgGraph(btn.dataset.range);
+  });
+});
+
+function renderSvgGraph(range) {
+  const container = document.getElementById("svg-chart-box");
+  const labelEl = document.getElementById("chart-range-label");
+  if (!container || currentNavHistory.length === 0) return;
+
+  const latest = currentNavHistory[currentNavHistory.length - 1];
+  let days = 365;
+  let titleText = "NAV Growth Graph (1 Year)";
+  if (range === "3Y") { days = 365 * 3; titleText = "NAV Growth Graph (3 Years)"; }
+  if (range === "5Y") { days = 365 * 5; titleText = "NAV Growth Graph (5 Years)"; }
+  if (range === "MAX") { days = 365 * 50; titleText = "NAV Growth Graph (Since Inception)"; }
+
+  const cutoff = latest.dateObj.getTime() - days * 86400000;
+  let data = range === "MAX"
+    ? currentNavHistory
+    : currentNavHistory.filter(d => d.dateObj.getTime() >= cutoff);
+
+  if (data.length < 2) data = currentNavHistory;
+
+  if (data.length > 140) {
+    const step = Math.ceil(data.length / 140);
+    data = data.filter((_, idx) => idx % step === 0 || idx === data.length - 1);
+  }
+
+  const startItem = data[0];
+  const endItem = data[data.length - 1];
+  const periodChange = ((endItem.nav - startItem.nav) / startItem.nav) * 100;
+  const sign = periodChange >= 0 ? "+" : "";
+  labelEl.innerHTML = `${titleText} &nbsp;•&nbsp; <span style="color:${periodChange >= 0 ? '#059669' : '#dc2626'}">${sign}${periodChange.toFixed(2)}%</span>`;
+
+  const W = 900, H = 250;
+  const padL = 58, padR = 18, padT = 18, padB = 32;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+
+  const navs = data.map(d => d.nav);
+  const minNav = Math.min(...navs);
+  const maxNav = Math.max(...navs);
+  const span = (maxNav - minNav) || 1;
+
+  const points = data.map((d, i) => {
+    const x = padL + (i / (data.length - 1)) * chartW;
+    const y = padT + chartH - ((d.nav - minNav) / span) * chartH;
+    return { x, y, nav: d.nav, date: d.dateStr };
+  });
+
+  const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const areaPath = `${linePath} L${points[points.length - 1].x.toFixed(1)},${padT + chartH} L${points[0].x.toFixed(1)},${padT + chartH} Z`;
+
+  const midNav = (minNav + maxNav) / 2;
+  const midIdx = Math.floor(data.length / 2);
+
+  container.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%; height:100%; display:block; overflow:visible;">
+      <defs>
+        <linearGradient id="vwGoldGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#d4af37" stop-opacity="0.38"/>
+          <stop offset="100%" stop-color="#0b192c" stop-opacity="0.02"/>
+        </linearGradient>
+      </defs>
+      <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="4"/>
+      <line x1="${padL}" y1="${padT + chartH / 2}" x2="${W - padR}" y2="${padT + chartH / 2}" stroke="#e2e8f0" stroke-dasharray="4"/>
+      <line x1="${padL}" y1="${padT + chartH}" x2="${W - padR}" y2="${padT + chartH}" stroke="#cbd5e1"/>
+
+      <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" font-size="11" fill="#64748b">₹${maxNav.toFixed(1)}</text>
+      <text x="${padL - 8}" y="${padT + chartH / 2 + 4}" text-anchor="end" font-size="11" fill="#64748b">₹${midNav.toFixed(1)}</text>
+      <text x="${padL - 8}" y="${padT + chartH}" text-anchor="end" font-size="11" fill="#64748b">₹${minNav.toFixed(1)}</text>
+
+      <text x="${padL}" y="${H - 8}" text-anchor="start" font-size="11" fill="#64748b">${startItem.dateStr}</text>
+      <text x="${padL + chartW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#64748b">${data[midIdx].dateStr}</text>
+      <text x="${W - padR}" y="${H - 8}" text-anchor="end" font-size="11" fill="#64748b">${endItem.dateStr}</text>
+
+      <path d="${areaPath}" fill="url(#vwGoldGrad)"/>
+      <path d="${linePath}" fill="none" stroke="#0b192c" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="${points[points.length - 1].x}" cy="${points[points.length - 1].y}" r="4.5" fill="#d4af37" stroke="#0b192c" stroke-width="2"/>
+    </svg>
+  `;
+}
+
+// ==================== 5. INSTANT JPG DOWNLOAD (WITH LOGO) & WHATSAPP SHARE ====================
+const downloadBtn = document.getElementById("download-jpg-btn");
+if (downloadBtn) {
+  downloadBtn.addEventListener("click", async () => {
+    const name = document.getElementById("scheme-name").textContent;
+    const meta = document.getElementById("scheme-meta").textContent;
+    const nav = document.getElementById("latest-nav").textContent;
+    const navDate = document.getElementById("nav-date").textContent;
+    const r1y = document.getElementById("ret-1y").textContent;
+    const r3y = document.getElementById("ret-3y").textContent;
+    const r5y = document.getElementById("ret-5y").textContent;
+    const rMax = document.getElementById("return-max").textContent;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 520;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#f4f7fb";
+    ctx.fillRect(0, 0, 900, 520);
+    ctx.fillStyle = "#0b192c";
+    ctx.fillRect(0, 0, 900, 105);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(0, 105, 900, 5);
+
+    // वेबसाइट के हेडर या ./logo.png से लोगो लोड करें
+    const loadLogo = () => new Promise((resolve) => {
+      const domLogo = document.querySelector('img[src*="logo" i], .logo img, nav img, header img');
+      if (domLogo && domLogo.complete && domLogo.naturalWidth > 0) {
+        resolve(domLogo);
+        return;
+      }
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = "./logo.png";
     });
+
+    const logoImg = await loadLogo();
+
+    if (logoImg) {
+      ctx.drawImage(logoImg, 40, 18, 68, 68);
+    } else {
+      ctx.fillStyle = "#d4af37";
+      ctx.beginPath();
+      ctx.arc(74, 52, 32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0b192c";
+      ctx.font = "bold 24px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("VW", 74, 60);
+      ctx.textAlign = "left";
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 30px sans-serif";
+    ctx.fillText("VIJORA WEALTH", 122, 52);
+    ctx.fillStyle = "#d4af37";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("YOUR WEALTH. OUR VISION.  |  MUTUAL FUND FACT SHEET", 122, 80);
+
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText(name.slice(0, 58), 40, 155);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "16px sans-serif";
+    ctx.fillText(meta, 40, 182);
+
+    const drawBox = (x, y, w, h, title, val) => {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = "#64748b";
+      ctx.font = "15px sans-serif";
+      ctx.fillText(title, x + 18, y + 32);
+      ctx.fillStyle = "#059669";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(val, x + 18, y + 70);
+    };
+
+    drawBox(40, 215, 260, 100, `Latest NAV (${navDate})`, nav);
+    drawBox(320, 215, 260, 100, "1 Year Return", r1y);
+    drawBox(600, 215, 260, 100, "Since Inception", rMax);
+    drawBox(40, 335, 400, 95, "3 Years CAGR Return", r3y);
+    drawBox(460, 335, 400, 95, "5 Years CAGR Return", r5y);
+
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("Contact Vijora Wealth for SIP, Lumpsum, NFO & NCD Advisory  |  vijorawealth.com", 40, 480);
+
+    const link = document.createElement("a");
+    link.download = `${name.replace(/[^a-z0-9]/gi, "_")}_VijoraWealth.jpg`;
+    link.href = canvas.toDataURL("image/jpeg", 0.95);
+    link.click();
+  });
 }
 
-// ==========================================
-// 5. CALCULATOR & WHATSAPP SHARE
-// ==========================================
-function calculateReturn() {
-    const amount = parseFloat(document.getElementById('invest-amount').value) || 10000;
-    const years = parseInt(document.getElementById('invest-years').value) || 5;
-    const rate = 0.14; // Assumed 14% CAGR
-    const futureValue = amount * Math.pow((1 + rate), years);
-
-    document.getElementById('calc-output').innerText = 
-        `Estimated Value after ${years} Years (@14% p.a.): ₹${Math.round(futureValue).toLocaleString('en-IN')}`;
+const waShareBtn = document.getElementById("whatsapp-share-btn");
+if (waShareBtn) {
+  waShareBtn.addEventListener("click", () => {
+    const name = document.getElementById("scheme-name").textContent;
+    const nav = document.getElementById("latest-nav").textContent;
+    const r1y = document.getElementById("ret-1y").textContent;
+    const r3y = document.getElementById("ret-3y").textContent;
+    const r5y = document.getElementById("ret-5y").textContent;
+    const text = encodeURIComponent(`*Vijora Wealth - Mutual Fund Report*\n\n📌 *${name}*\n💰 Latest NAV: ${nav}\n📈 1Y Return: ${r1y}\n📈 3Y CAGR: ${r3y}\n📈 5Y CAGR: ${r5y}\n\nApne investment ke liye sampark karein!`);
+    window.open(`${WA_HOST}/${WHATSAPP_NUMBER}?text=${text}`, "_blank");
+  });
 }
 
-function shareOnWhatsApp() {
-    if (!selectedFundData) return;
-    const name = selectedFundData.meta.scheme_name;
-    const nav = selectedFundData.data[0].nav;
-    const date = selectedFundData.data[0].date;
+// ==================== 6. NFO & MANUAL NCD DATA MANAGER ====================
+const activeNFOs = [
+  {
+    amc: "Motilal Oswal Mutual Fund",
+    name: "Motilal Oswal Nifty Energy Index Fund",
+    category: "Thematic Index Fund",
+    openDate: "22 Dec 2026",
+    closeDate: "31 Dec 2026",
+    minInvest: "₹500 (SIP/Lumpsum)",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Bandhan Mutual Fund",
+    name: "Bandhan Nifty India Defence Index Fund",
+    category: "Sectoral / Defence",
+    openDate: "14 Dec 2026",
+    closeDate: "28 Dec 2026",
+    minInvest: "₹1,000",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Axis Mutual Fund",
+    name: "Axis Nifty MidSmallcap 400 Index Fund",
+    category: "Mid & Small Cap Index",
+    openDate: "14 Dec 2026",
+    closeDate: "28 Dec 2026",
+    minInvest: "₹100",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Canara Robeco Mutual Fund",
+    name: "Canara Robeco Innovation Fund",
+    category: "Thematic Equity",
+    openDate: "08 Jan 2027",
+    closeDate: "22 Jan 2027",
+    minInvest: "₹5,000",
+    status: "● Upcoming NFO"
+  }
+];
 
-    const text = `*VIJORA WEALTH - Fund Report*%0A%0A*Fund:* ${name}%0A*Latest NAV:* ₹${nav} (${date})%0A%0ACheck more at: https://vijorawealth.com`;
-    window.open(`https://wa.me{text}`, '_blank');
+async function fetchManualNCDs() {
+  try {
+    const res = await fetch(`./ncds.json?t=${Date.now()}`);
+    if (!res.ok) return [];
+
+    const json = await res.json();
+    const customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
+
+    return customList.map(item => ({
+      issuer: item.issuer || item.name || "Corporate Issuer",
+      name: item.name || item.issuer || "Secured NCD Issue",
+      rating: item.rating || "Rated NCD",
+      coupon: item.coupon || item.yield || "—",
+      tenure: item.tenure || "—",
+      minInvest: item.minInvest || item.min_investment || "₹10,000",
+      security: item.security || item.type || "Secured NCD",
+      status: item.status
+        ? (item.status.startsWith("●") ? item.status : `● ${item.status}`)
+        : "● Active / Bond Desk"
+    }));
+  } catch (err) {
+    console.warn("ncds.json load error:", err);
+    return [];
+  }
 }
 
-function inquireProduct(productName) {
-    const text = `Hello Vijora Wealth, mujhe *${productName}* mein invest karne ke liye details chahiye.`;
-    window.open(`https://wa.me{encodeURIComponent(text)}`, '_blank');
+async function renderOpportunities() {
+  const nfoGrid = document.getElementById("nfo-grid");
+  const ncdGrid = document.getElementById("ncd-grid");
+
+  if (nfoGrid) {
+    nfoGrid.innerHTML = activeNFOs.map(nfo => {
+      const msg = encodeURIComponent(`नमस्ते Vijora Wealth, मुझे *${nfo.name}* NFO में निवेश करने की जानकारी चाहिए।`);
+      return `
+        <div class="opp-card">
+          <div>
+            <div class="opp-top">
+              <span class="opp-tag">${nfo.category}</span>
+              <span class="opp-status">${nfo.status}</span>
+            </div>
+            <h3 class="opp-title">${nfo.name}</h3>
+            <div class="opp-metrics">
+              <div class="metric-item"><span>NFO Period</span><strong>${nfo.openDate} - ${nfo.closeDate}</strong></div>
+              <div class="metric-item"><span>Min. Investment</span><strong>${nfo.minInvest}</strong></div>
+              <div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>
+              <div class="metric-item"><span>Fund House</span><strong>${nfo.amc}</strong></div>
+            </div>
+          </div>
+          <a href="${WA_HOST}/${WHATSAPP_NUMBER}?text=${msg}" target="_blank" class="opp-cta">
+            📲 Apply / Details on WhatsApp
+          </a>
+        </div>
+      `;
+    }).join("");
+  }
+
+  if (ncdGrid) {
+    const manualNCDs = await fetchManualNCDs();
+    if (manualNCDs.length === 0) {
+      ncdGrid.innerHTML = `<p style="color:#64748b; padding:12px;">Abhi koi active NCD issue list nahi hai.</p>`;
+      return;
+    }
+
+    ncdGrid.innerHTML = manualNCDs.map(ncd => {
+      const msg = encodeURIComponent(`नमस्ते Vijora Wealth, मुझे *${ncd.name}* (${ncd.coupon}) NCD में निवेश करने की जानकारी चाहिए।`);
+      return `
+        <div class="opp-card">
+          <div>
+            <div class="opp-top">
+              <span class="opp-tag">Rating: ${ncd.rating}</span>
+              <span class="opp-status">${ncd.status}</span>
+            </div>
+            <h3 class="opp-title">${ncd.name}</h3>
+            <div class="opp-metrics">
+              <div class="metric-item"><span>Effective Yield</span><strong style="color:#059669;">${ncd.coupon}</strong></div>
+              <div class="metric-item"><span>Tenure Options</span><strong>${ncd.tenure}</strong></div>
+              <div class="metric-item"><span>Min. Investment</span><strong>${ncd.minInvest}</strong></div>
+              <div class="metric-item"><span>Security Type</span><strong>${ncd.security}</strong></div>
+            </div>
+          </div>
+          <a href="${WA_HOST}/${WHATSAPP_NUMBER}?text=${msg}" target="_blank" class="opp-cta">
+            📲 Request NCD Form on WhatsApp
+          </a>
+        </div>
+      `;
+    }).join("");
+  }
 }
 
-// Page load hone par schemes fetch karein
-window.onload = loadAllSchemes;
+document.addEventListener("DOMContentLoaded", () => {
+  renderOpportunities();
+  initMutualFunds();
+});
