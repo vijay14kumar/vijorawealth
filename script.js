@@ -91,7 +91,7 @@ async function loadMutualFundData(schemeCode, onLatestReady, onHistoryReady, onE
 }
 
 
-const WHATSAPP_NUMBER = "919999999999"; // यहाँ अपना 10 अंकों का WhatsApp नंबर (91 के साथ) डालें
+const WHATSAPP_NUMBER = "919608888804"; // यहाँ अपना 10 अंकों का WhatsApp नंबर (91 के साथ) डालें
 const MF_HOST = ["https:/", "api.mfapi.in", "mf"].join("/");
 const WA_HOST = ["https:/", "wa.me"].join("/");
 
