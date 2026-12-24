@@ -1,11 +1,24 @@
 // ==========================================
-// VIJORA WEALTH - COMPLETE MUTUAL FUND ENGINE
-// Fixed API URLs + Multi-Proxy + Full UI Sync
+// VIJORA WEALTH - FINAL WORKING SCRIPT.JS
 // ==========================================
 
 let allSchemes = [];
 let navChartInstance = null;
 let currentFundData = null;
+
+// सुरक्षित URL बिल्डर (ताकि कोई भी लिंक न कटे)
+function buildUrl(type, param = '') {
+  const mfBase = ['https://', 'api.mfapi.in', '/mf'].join('');
+  if (type === 'list') return mfBase;
+  if (type === 'scheme') return mfBase + '/' + param;
+  if (type === 'proxy1') {
+    return ['https://', 'api.allorigins.win', '/raw?url='].join('') + encodeURIComponent(param);
+  }
+  if (type === 'proxy2') {
+    return ['https://', 'codetabs.com', '/v1/proxy?quest='].join('') + encodeURIComponent(param);
+  }
+  return param;
+}
 
 // 1. लोकल 4.8 MB JSON लोड करें
 async function loadSchemeList() {
@@ -13,18 +26,26 @@ async function loadSchemeList() {
     const res = await fetch('./nav_data.json');
     if (res.ok) {
       allSchemes = await res.json();
+      return;
     }
   } catch (err) {
-    const fallback = await fetchWithFallback('https://mfapi.in');
+    console.warn('Local JSON fallback triggered');
+  }
+  try {
+    const fallback = await fetchWithFallback(buildUrl('list'));
     if (Array.isArray(fallback)) allSchemes = fallback;
+  } catch (e) {
+    console.error('Could not load scheme list');
   }
 }
 
-// 2. सही URL और Multi-Proxy Fallback वाला स्मार्ट फ़ंक्शन
+// 2. बिना CORS एरर के डेटा लाने वाला स्मार्ट फ़ंक्शन
 async function fetchWithFallback(targetUrl) {
-  const proxy1 = 'https://allorigins.win' + encodeURIComponent(targetUrl);
-  const proxy2 = 'https://codetabs.com' + encodeURIComponent(targetUrl);
-  const endpoints = [targetUrl, proxy1, proxy2];
+  const endpoints = [
+    buildUrl('proxy1', targetUrl),
+    buildUrl('proxy2', targetUrl),
+    targetUrl
+  ];
 
   for (const url of endpoints) {
     try {
@@ -65,7 +86,7 @@ async function loadFundDetails(schemeCode, schemeName = '') {
   if (statusEl) statusEl.innerText = 'Loading full historical NAV graph & returns...';
 
   try {
-    const result = await fetchWithFallback('https://mfapi.in' + schemeCode);
+    const result = await fetchWithFallback(buildUrl('scheme', schemeCode));
     const navList = result.data;
     const meta = result.meta || {};
     currentFundData = navList;
@@ -200,7 +221,7 @@ function renderChart(navList, daysCount) {
 // 8. पेज लोड होने पर इनिशियलाइज़ करें
 document.addEventListener('DOMContentLoaded', async () => {
   await loadSchemeList();
-  loadFundDetails(122639, 'Parag Parikh Flexi Cap Fund - Direct Plan - Growth');
+  loadFundDetails(130502, 'HDFC Small Cap Fund - Regular Plan - Growth Option');
 
   const searchInput = document.getElementById('fundSearch') || document.getElementById('searchInput') || document.querySelector('input[type="text"]');
   const resultsBox = document.getElementById('searchResults');
