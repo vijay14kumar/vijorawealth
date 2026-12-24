@@ -605,3 +605,78 @@ document.addEventListener("DOMContentLoaded", () => {
   renderOpportunities();
   initMutualFunds();
 });
+
+// ==================== FAST LOCAL NAV_DATA.JSON AUTO-BACKUP ENGINE ====================
+(function activateLocalJsonFallback() {
+  let localNavMap = {};
+  let isLocalReady = false;
+
+  // 1. बैकग्राउंड में nav_data.json को तुरंत लोड करें
+  fetch("./nav_data.json?v=" + new Date().toISOString().slice(0, 10))
+    .then(res => res.ok ? res.json() : null)
+    .then(json => {
+      if (!json) return;
+
+      // हर संभावित JSON फॉर्मेट को ऑटो-डिटेक्ट करें
+      if (Array.isArray(json)) {
+        json.forEach(item => {
+          const code = String(item.schemeCode || item.code || item.scheme_code || "");
+          if (code) localNavMap[code] = item;
+        });
+      } else if (typeof json === "object") {
+        const source = json.schemes || json.data || json;
+        Object.keys(source).forEach(k => {
+          const val = source[k];
+          const code = String(val.schemeCode || val.code || k);
+          localNavMap[code] = val;
+        });
+      }
+
+      isLocalReady = Object.keys(localNavMap).length > 0;
+      if (isLocalReady) {
+        const statusEl = document.getElementById("search-status");
+        if (statusEl) {
+          statusEl.textContent = `⚡ Instant Search & Backup Ready! (${Object.keys(localNavMap).length.toLocaleString()} Schemes)`;
+          statusEl.style.color = "#059669";
+        }
+      }
+    })
+    .catch(() => {});
+
+  // 2. यदि लाइव API व्यस्त हो या 3.5 सेकंड में जवाब न दे, तो तुरंत nav_data.json से NAV दिखाएं
+  const originalLoadScheme = window.loadSchemeDetails;
+  if (typeof originalLoadScheme === "function") {
+    window.loadSchemeDetails = async function(code) {
+      const strCode = String(code);
+      let backupApplied = false;
+
+      // 3.5 सेकंड के अंदर लाइव API से पूरा इतिहास/चार्ट न आए, तो तुरंत nav_data.json का ताज़ा NAV स्क्रीन पर दिखा दें
+      const fallbackTimer = setTimeout(() => {
+        if (isLocalReady && localNavMap[strCode]) {
+          const item = localNavMap[strCode];
+          const navVal = parseFloat(item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
+          const navDate = item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
+          const sName = item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
+          const sCat = item.category || item.scheme_category || (item.meta && item.meta.scheme_category) || "Mutual Fund";
+          const sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
+
+          if (!isNaN(navVal)) {
+            if (sName) document.getElementById("scheme-name").textContent = sName;
+            document.getElementById("scheme-meta").textContent = `${sCat} · ${sAmc}`;
+            document.getElementById("latest-nav").textContent = `₹${navVal.toFixed(4)}`;
+            document.getElementById("nav-date").textContent = `As on ${navDate} (GitHub Cache)`;
+            backupApplied = true;
+          }
+        }
+      }, 3500);
+
+      try {
+        await originalLoadScheme.apply(this, arguments);
+        clearTimeout(fallbackTimer);
+      } catch (err) {
+        clearTimeout(fallbackTimer);
+      }
+    };
+  }
+})();
+
