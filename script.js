@@ -1,3 +1,96 @@
+// ==========================================
+// 1. कैश और API कॉन्फ़िगरेशन (1 घंटे का कैश)
+// ==========================================
+const CACHE_DURATION = 60 * 60 * 1000;
+const MF_API_BASE = "https://mfapi.in";
+
+/**
+ * टाइमआउट और ऑटो-रीट्राई के साथ सुरक्षित Fetch फ़ंक्शन
+ */
+async function fetchWithRetry(url, retries = 3, delay = 1200, timeout = 8000) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (!response.ok) {
+        throw new Error(`HTTP त्रुटि: ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      clearTimeout(timer);
+      console.warn(`प्रयास ${attempt}/${retries} विफल (${url}):`, error.message);
+
+      if (attempt === retries) {
+        throw new Error("API सर्वर अभी व्यस्त है, कृपया थोड़ी देर बाद पुनः प्रयास करें।");
+      }
+      // अगला प्रयास करने से पहले थोड़ा रुकें
+      await new Promise((res) => setTimeout(res, delay * attempt));
+    }
+  }
+}
+
+/**
+ * LocalStorage से कैश डेटा पढ़ने और सेव करने के लिए हेल्पर फ़ंक्शन्स
+ */
+function getCachedData(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Date.now() - parsed.timestamp < CACHE_DURATION) {
+      return parsed.data;
+    }
+    localStorage.removeItem(key);
+  } catch (e) {
+    console.warn("Cache read error:", e);
+  }
+  return null;
+}
+
+function setCachedData(key, data) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ timestamp: Date.now(), data }));
+  } catch (e) {
+    console.warn("Cache save error:", e);
+  }
+}
+
+/**
+ * मुख्य फ़ंक्शन: पहले तेज़ Latest NAV लोड करें, फिर चार्ट के लिए Full History लोड करें
+ */
+async function loadMutualFundData(schemeCode, onLatestReady, onHistoryReady, onError) {
+  const latestCacheKey = `mf_latest_${schemeCode}`;
+  const historyCacheKey = `mf_history_${schemeCode}`;
+
+  try {
+    // स्टेप 1: पहले हल्का Latest NAV लोड करें
+    let latestData = getCachedData(latestCacheKey);
+    if (!latestData) {
+      latestData = await fetchWithRetry(`${MF_API_BASE}/${schemeCode}/latest`, 3, 1000, 6000);
+      setCachedData(latestCacheKey, latestData);
+    }
+    // UI पर तुरंत ताज़ा NAV और फंड का नाम दिखा दें
+    if (onLatestReady) onLatestReady(latestData);
+
+    // स्टेप 2: अब बैकग्राउंड में चार्ट और रिटर्न के लिए Full History लोड करें
+    let historyData = getCachedData(historyCacheKey);
+    if (!historyData) {
+      historyData = await fetchWithRetry(`${MF_API_BASE}/${schemeCode}`, 3, 1500, 12000);
+      setCachedData(historyCacheKey, historyData);
+    }
+    // चार्ट और रिटर्न कैलकुलेशन अपडेट करें
+    if (onHistoryReady) onHistoryReady(historyData);
+
+  } catch (err) {
+    if (onError) onError(err.message);
+  }
+}
+
+
 const WHATSAPP_NUMBER = "919999999999"; // यहाँ अपना 10 अंकों का WhatsApp नंबर (91 के साथ) डालें
 const MF_HOST = ["https:/", "api.mfapi.in", "mf"].join("/");
 const WA_HOST = ["https:/", "wa.me"].join("/");
