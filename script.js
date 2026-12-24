@@ -3,23 +3,20 @@ const MF_HOST = ["https:/", "api.mfapi.in", "mf"].join("/");
 const WA_HOST = ["https:/", "wa.me"].join("/");
 
 let allSchemes = [];
-let localNavMap = {}; // आपकी nav_data.json फाइल का तेज़ बैकअप डेटा
+let localNavMap = {};
 let schemeCache = {};
 let currentNavHistory = [];
 
-// ==================== 1. INITIALIZE ALL SCHEMES & LOCAL NAV_DATA.JSON ====================
+// ==================== 1. INITIALIZE SEARCH (NO DEFAULT SCHEME LOAD) ====================
 async function initMutualFunds() {
   const statusEl = document.getElementById("search-status");
   statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
   statusEl.style.color = "#d97706";
 
-  // Step 1: आपकी GitHub/Hosting वाली nav_data.json फाइल को बैकग्राउंड में लोड करें
+  // स्थानीय nav_data.json को बैकग्राउंड में लोड करें
   loadLocalBackupJson();
 
-  // Step 2: Default fund load (HDFC Small Cap Fund)
-  loadSchemeDetails(125497);
-
-  // Step 3: सभी 40,000+ स्कीमों की मास्टर लिस्ट लोड व कैश करें
+  // सभी स्कीमों की मास्टर लिस्ट लोड करें (डिफ़ॉल्ट फंड लोड नहीं किया गया है)
   for (let i = 1; i <= 3; i++) {
     try {
       const saved = localStorage.getItem("vw_master_schemes_v5");
@@ -27,7 +24,7 @@ async function initMutualFunds() {
         const parsed = JSON.parse(saved);
         if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
           mergeSchemeLists(parsed.data);
-          statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready!`;
+          statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Fund ka naam type karein.`;
           statusEl.style.color = "#059669";
           return;
         }
@@ -38,7 +35,7 @@ async function initMutualFunds() {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 5000) {
         mergeSchemeLists(data);
-        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready!`;
+        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Fund ka naam type karein.`;
         statusEl.style.color = "#059669";
         try {
           localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data }));
@@ -91,7 +88,7 @@ function mergeSchemeLists(apiList) {
   }
 }
 
-// ==================== 2. INSTANT MULTI-WORD SEARCH ====================
+// ==================== 2. SEARCH LOGIC ====================
 let searchTimeout = null;
 const searchInput = document.getElementById("fund-search");
 const dropdown = document.getElementById("search-results");
@@ -110,17 +107,12 @@ searchInput.addEventListener("input", () => {
   if (allSchemes.length > 0) {
     const matches = allSchemes
       .filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)))
-      .sort((a, b) => {
-        const aGrowth = a.schemeName.toLowerCase().includes("growth") ? 0 : 1;
-        const bGrowth = b.schemeName.toLowerCase().includes("growth") ? 0 : 1;
-        return aGrowth - bGrowth;
-      })
       .slice(0, 60);
     renderSearchDropdown(matches);
     return;
   }
 
-  dropdown.innerHTML = `<div class="search-item">🔍 Searching "${query}" across all AMCs...</div>`;
+  dropdown.innerHTML = `<div class="search-item">🔍 Searching "${query}"...</div>`;
   dropdown.style.display = "block";
 
   searchTimeout = setTimeout(async () => {
@@ -132,14 +124,7 @@ searchInput.addEventListener("input", () => {
         const broad = await res2.json();
         apiMatches = broad.filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)));
       }
-      const sorted = (apiMatches || [])
-        .sort((a, b) => {
-          const aGrowth = a.schemeName.toLowerCase().includes("growth") ? 0 : 1;
-          const bGrowth = b.schemeName.toLowerCase().includes("growth") ? 0 : 1;
-          return aGrowth - bGrowth;
-        })
-        .slice(0, 60);
-      renderSearchDropdown(sorted);
+      renderSearchDropdown((apiMatches || []).slice(0, 60));
     } catch (err) {
       dropdown.innerHTML = `<div class="search-item">⚠ Server thoda slow hai, 2 second baad try karein</div>`;
     }
@@ -171,17 +156,19 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
-// ==================== 3. LARGE-FUND SAFE LOADER + LOCAL JSON FALLBACK ====================
+// ==================== 3. LOAD SCHEME ONLY WHEN CLIENT SEARCHES/CLICKS ====================
 async function loadSchemeDetails(code) {
   code = String(code);
 
-  // 1. यदि पहले से मेमोरी कैश में है तो 0.01 सेकंड में दिखाएं
+  // क्लाइंट द्वारा सर्च या क्लिक करते ही रिपोर्ट कार्ड को स्क्रीन पर दिखाएं
+  const reportBox = document.getElementById("scheme-report-area");
+  if (reportBox) reportBox.style.display = "block";
+
   if (schemeCache[code]) {
     applySchemeData(schemeCache[code]);
     return;
   }
 
-  // सर्च लिस्ट से फंड का नाम तुरंत स्क्रीन पर लगाएं
   const matchedScheme = allSchemes.find(s => String(s.schemeCode) === code);
   if (matchedScheme) {
     document.getElementById("scheme-name").textContent = matchedScheme.schemeName;
@@ -190,14 +177,12 @@ async function loadSchemeDetails(code) {
   }
   document.getElementById("latest-nav").textContent = "Loading…";
 
-  // यदि लोकल nav_data.json में पूरा इतिहास उपलब्ध है तो तुरंत उपयोग करें
   if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
     schemeCache[code] = localNavMap[code];
     applySchemeData(localNavMap[code]);
     return;
   }
 
-  // 3.5 सेकंड में लाइव API न आए तो तुरंत nav_data.json से ताज़ा NAV दिखा दें
   const fallbackTimer = setTimeout(() => {
     if (localNavMap[code]) {
       const item = localNavMap[code];
@@ -214,7 +199,6 @@ async function loadSchemeDetails(code) {
     }
   }, 3500);
 
-  // 25 सेकंड Timeout के साथ पूरा इतिहास और ग्राफ लाएं (HDFC Flexi Cap जैसे पुराने फंड्स के लिए)
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const controller = new AbortController();
