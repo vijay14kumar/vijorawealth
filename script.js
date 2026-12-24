@@ -103,6 +103,7 @@ let currentNavHistory = [];
 // ==================== 1. INITIALIZE SEARCH (NO DEFAULT SCHEME LOAD) ====================
 async function initMutualFunds() {
   const statusEl = document.getElementById("search-status");
+  if (!statusEl) return;
   statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
   statusEl.style.color = "#d97706";
 
@@ -186,45 +187,48 @@ let searchTimeout = null;
 const searchInput = document.getElementById("fund-search");
 const dropdown = document.getElementById("search-results");
 
-searchInput.addEventListener("input", () => {
-  clearTimeout(searchTimeout);
-  const query = searchInput.value.trim();
+if (searchInput && dropdown) {
+  searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimeout);
+    const query = searchInput.value.trim();
 
-  if (query.length < 2) {
-    dropdown.style.display = "none";
-    return;
-  }
-
-  const words = query.toLowerCase().split(/\s+/);
-
-  if (allSchemes.length > 0) {
-    const matches = allSchemes
-      .filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)))
-      .slice(0, 60);
-    renderSearchDropdown(matches);
-    return;
-  }
-
-  dropdown.innerHTML = `<div class="search-item">🔍 Searching "${query}"...</div>`;
-  dropdown.style.display = "block";
-
-  searchTimeout = setTimeout(async () => {
-    try {
-      const res = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(query)}`);
-      let apiMatches = await res.json();
-      if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
-        const res2 = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(words[0])}`);
-        const broad = await res2.json();
-        apiMatches = broad.filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)));
-      }
-      renderSearchDropdown((apiMatches || []).slice(0, 60));
-    } catch (err) {
-      dropdown.innerHTML = `<div class="search-item">⚠ Server thoda slow hai, 2 second baad try karein</div>`;
+    if (query.length < 2) {
+      dropdown.style.display = "none";
+      return;
     }
-  }, 250);
-});
+
+    const words = query.toLowerCase().split(/\s+/);
+
+    if (allSchemes.length > 0) {
+      const matches = allSchemes
+        .filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)))
+        .slice(0, 60);
+      renderSearchDropdown(matches);
+      return;
+    }
+
+    dropdown.innerHTML = `<div class="search-item">🔍 Searching "${query}"...</div>`;
+    dropdown.style.display = "block";
+
+    searchTimeout = setTimeout(async () => {
+      try {
+        const res = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(query)}`);
+        let apiMatches = await res.json();
+        if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
+          const res2 = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(words[0])}`);
+          const broad = await res2.json();
+          apiMatches = broad.filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)));
+        }
+        renderSearchDropdown((apiMatches || []).slice(0, 60));
+      } catch (err) {
+        dropdown.innerHTML = `<div class="search-item">⚠ Server thoda slow hai, 2 second baad try karein</div>`;
+      }
+    }, 250);
+  });
+}
 
 function renderSearchDropdown(list) {
+  if (!dropdown) return;
   if (!list || list.length === 0) {
     dropdown.innerHTML = `<div class="search-item">Koi scheme nahi mili — spelling check karein</div>`;
   } else {
@@ -236,12 +240,12 @@ function renderSearchDropdown(list) {
 }
 
 document.addEventListener("click", (e) => {
-  if (!e.target.closest(".search-wrapper")) dropdown.style.display = "none";
+  if (dropdown && !e.target.closest(".search-wrapper")) dropdown.style.display = "none";
 });
 
 function selectScheme(code) {
-  dropdown.style.display = "none";
-  searchInput.value = "";
+  if (dropdown) dropdown.style.display = "none";
+  if (searchInput) searchInput.value = "";
   loadSchemeDetails(code);
 }
 
@@ -509,80 +513,86 @@ function renderSvgGraph(range) {
 }
 
 // ==================== 5. INSTANT JPG DOWNLOAD & WHATSAPP SHARE ====================
-document.getElementById("download-jpg-btn").addEventListener("click", () => {
-  const name = document.getElementById("scheme-name").textContent;
-  const meta = document.getElementById("scheme-meta").textContent;
-  const nav = document.getElementById("latest-nav").textContent;
-  const navDate = document.getElementById("nav-date").textContent;
-  const r1y = document.getElementById("ret-1y").textContent;
-  const r3y = document.getElementById("ret-3y").textContent;
-  const r5y = document.getElementById("ret-5y").textContent;
-  const rMax = document.getElementById("return-max").textContent;
+const downloadBtn = document.getElementById("download-jpg-btn");
+if (downloadBtn) {
+  downloadBtn.addEventListener("click", () => {
+    const name = document.getElementById("scheme-name").textContent;
+    const meta = document.getElementById("scheme-meta").textContent;
+    const nav = document.getElementById("latest-nav").textContent;
+    const navDate = document.getElementById("nav-date").textContent;
+    const r1y = document.getElementById("ret-1y").textContent;
+    const r3y = document.getElementById("ret-3y").textContent;
+    const r5y = document.getElementById("ret-5y").textContent;
+    const rMax = document.getElementById("return-max").textContent;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = 900;
-  canvas.height = 520;
-  const ctx = canvas.getContext("2d");
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 520;
+    const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = "#f4f7fb";
-  ctx.fillRect(0, 0, 900, 520);
-  ctx.fillStyle = "#0b192c";
-  ctx.fillRect(0, 0, 900, 105);
-  ctx.fillStyle = "#d4af37";
-  ctx.fillRect(0, 105, 900, 5);
+    ctx.fillStyle = "#f4f7fb";
+    ctx.fillRect(0, 0, 900, 520);
+    ctx.fillStyle = "#0b192c";
+    ctx.fillRect(0, 0, 900, 105);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(0, 105, 900, 5);
 
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 30px sans-serif";
-  ctx.fillText("VIJORA WEALTH", 40, 52);
-  ctx.fillStyle = "#d4af37";
-  ctx.font = "bold 14px sans-serif";
-  ctx.fillText("YOUR WEALTH. OUR VISION.  |  MUTUAL FUND FACT SHEET", 40, 80);
-
-  ctx.fillStyle = "#0b192c";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText(name.slice(0, 58), 40, 155);
-  ctx.fillStyle = "#64748b";
-  ctx.font = "16px sans-serif";
-  ctx.fillText(meta, 40, 182);
-
-  const drawBox = (x, y, w, h, title, val) => {
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = "#64748b";
-    ctx.font = "15px sans-serif";
-    ctx.fillText(title, x + 18, y + 32);
-    ctx.fillStyle = "#059669";
+    ctx.font = "bold 30px sans-serif";
+    ctx.fillText("VIJORA WEALTH", 40, 52);
+    ctx.fillStyle = "#d4af37";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("YOUR WEALTH. OUR VISION.  |  MUTUAL FUND FACT SHEET", 40, 80);
+
+    ctx.fillStyle = "#0b192c";
     ctx.font = "bold 24px sans-serif";
-    ctx.fillText(val, x + 18, y + 70);
-  };
+    ctx.fillText(name.slice(0, 58), 40, 155);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "16px sans-serif";
+    ctx.fillText(meta, 40, 182);
 
-  drawBox(40, 215, 260, 100, `Latest NAV (${navDate})`, nav);
-  drawBox(320, 215, 260, 100, "1 Year Return", r1y);
-  drawBox(600, 215, 260, 100, "Since Inception", rMax);
-  drawBox(40, 335, 400, 95, "3 Years CAGR Return", r3y);
-  drawBox(460, 335, 400, 95, "5 Years CAGR Return", r5y);
+    const drawBox = (x, y, w, h, title, val) => {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = "#64748b";
+      ctx.font = "15px sans-serif";
+      ctx.fillText(title, x + 18, y + 32);
+      ctx.fillStyle = "#059669";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(val, x + 18, y + 70);
+    };
 
-  ctx.fillStyle = "#0b192c";
-  ctx.font = "bold 15px sans-serif";
-  ctx.fillText("Contact Vijora Wealth for SIP, Lumpsum, NFO & NCD Advisory  |  vijorawealth.com", 40, 480);
+    drawBox(40, 215, 260, 100, `Latest NAV (${navDate})`, nav);
+    drawBox(320, 215, 260, 100, "1 Year Return", r1y);
+    drawBox(600, 215, 260, 100, "Since Inception", rMax);
+    drawBox(40, 335, 400, 95, "3 Years CAGR Return", r3y);
+    drawBox(460, 335, 400, 95, "5 Years CAGR Return", r5y);
 
-  const link = document.createElement("a");
-  link.download = `${name.replace(/[^a-z0-9]/gi, "_")}_VijoraWealth.jpg`;
-  link.href = canvas.toDataURL("image/jpeg", 0.95);
-  link.click();
-});
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("Contact Vijora Wealth for SIP, Lumpsum, NFO & NCD Advisory  |  vijorawealth.com", 40, 480);
 
-document.getElementById("whatsapp-share-btn").addEventListener("click", () => {
-  const name = document.getElementById("scheme-name").textContent;
-  const nav = document.getElementById("latest-nav").textContent;
-  const r1y = document.getElementById("ret-1y").textContent;
-  const r3y = document.getElementById("ret-3y").textContent;
-  const r5y = document.getElementById("ret-5y").textContent;
-  const text = encodeURIComponent(`*Vijora Wealth - Mutual Fund Report*\n\n📌 *${name}*\n💰 Latest NAV: ${nav}\n📈 1Y Return: ${r1y}\n📈 3Y CAGR: ${r3y}\n📈 5Y CAGR: ${r5y}\n\nApne investment ke liye sampark karein!`);
-  window.open(`${WA_HOST}/${WHATSAPP_NUMBER}?text=${text}`, "_blank");
-});
+    const link = document.createElement("a");
+    link.download = `${name.replace(/[^a-z0-9]/gi, "_")}_VijoraWealth.jpg`;
+    link.href = canvas.toDataURL("image/jpeg", 0.95);
+    link.click();
+  });
+}
+
+const waShareBtn = document.getElementById("whatsapp-share-btn");
+if (waShareBtn) {
+  waShareBtn.addEventListener("click", () => {
+    const name = document.getElementById("scheme-name").textContent;
+    const nav = document.getElementById("latest-nav").textContent;
+    const r1y = document.getElementById("ret-1y").textContent;
+    const r3y = document.getElementById("ret-3y").textContent;
+    const r5y = document.getElementById("ret-5y").textContent;
+    const text = encodeURIComponent(`*Vijora Wealth - Mutual Fund Report*\n\n📌 *${name}*\n💰 Latest NAV: ${nav}\n📈 1Y Return: ${r1y}\n📈 3Y CAGR: ${r3y}\n📈 5Y CAGR: ${r5y}\n\nApne investment ke liye sampark karein!`);
+    window.open(`${WA_HOST}/${WHATSAPP_NUMBER}?text=${text}`, "_blank");
+  });
+}
 
 // ==================== 6. NFO & NCD DATA MANAGER ====================
 const activeNFOs = [
@@ -624,7 +634,7 @@ const activeNFOs = [
   }
 ];
 
-const activeNCDs = [
+const defaultNCDs = [
   {
     issuer: "ICL Fincorp Ltd.",
     name: "ICL Fincorp Secured NCD Issue",
@@ -632,6 +642,7 @@ const activeNCDs = [
     coupon: "10.47% - 12.25% p.a.",
     tenure: "13 / 24 / 36 / 60 Months",
     minInvest: "₹10,000 (10 Bonds)",
+    security: "Secured NCD",
     status: "● Open till 01 Jan 2027"
   },
   {
@@ -641,6 +652,7 @@ const activeNCDs = [
     coupon: "9.09% - 9.45% p.a.",
     tenure: "24 / 36 / 60 Months",
     minInvest: "₹10,000",
+    security: "Secured NCD",
     status: "● Secondary / Bond Desk"
   },
   {
@@ -650,11 +662,42 @@ const activeNCDs = [
     coupon: "8.99% - 9.25% p.a.",
     tenure: "36 / 60 Months",
     minInvest: "₹10,000",
+    security: "Secured NCD",
     status: "● Listed on BSE/NSE"
   }
 ];
 
-function renderOpportunities() {
+// ncds.json से मैन्युअल बॉन्ड्स लोड करके defaultNCDs के साथ मर्ज करने वाला फ़ंक्शन
+async function fetchCustomNCDs() {
+  try {
+    const res = await fetch(`./ncds.json?t=${Date.now()}`);
+    if (!res.ok) return defaultNCDs;
+
+    const json = await res.json();
+    const customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
+
+    const normalizedCustom = customList.map(item => ({
+      issuer: item.issuer || item.name || "Corporate Issuer",
+      name: item.name || item.issuer || "Secured NCD Issue",
+      rating: item.rating || "Rated NCD",
+      coupon: item.coupon || item.yield || "—",
+      tenure: item.tenure || "—",
+      minInvest: item.minInvest || item.min_investment || "₹10,000",
+      security: item.security || item.type || "Secured NCD",
+      status: item.status
+        ? (item.status.startsWith("●") ? item.status : `● ${item.status}`)
+        : "● Active / Bond Desk"
+    }));
+
+    // पहले आपके नए ncds.json वाले बॉन्ड्स दिखेंगे, फिर डिफ़ॉल्ट बॉन्ड्स
+    return [...normalizedCustom, ...defaultNCDs];
+  } catch (err) {
+    console.warn("ncds.json load warning, using default NCDs:", err);
+    return defaultNCDs;
+  }
+}
+
+async function renderOpportunities() {
   const nfoGrid = document.getElementById("nfo-grid");
   const ncdGrid = document.getElementById("ncd-grid");
 
@@ -685,7 +728,8 @@ function renderOpportunities() {
   }
 
   if (ncdGrid) {
-    ncdGrid.innerHTML = activeNCDs.map(ncd => {
+    const mergedNCDs = await fetchCustomNCDs();
+    ncdGrid.innerHTML = mergedNCDs.map(ncd => {
       const msg = encodeURIComponent(`Namaste Vijora Wealth, mujhe *${ncd.name}* (${ncd.coupon}) NCD me invest karna hai.`);
       return `
         <div class="opp-card">
@@ -699,7 +743,7 @@ function renderOpportunities() {
               <div class="metric-item"><span>Effective Yield</span><strong style="color:#059669;">${ncd.coupon}</strong></div>
               <div class="metric-item"><span>Tenure Options</span><strong>${ncd.tenure}</strong></div>
               <div class="metric-item"><span>Min. Investment</span><strong>${ncd.minInvest}</strong></div>
-              <div class="metric-item"><span>Security Type</span><strong>Secured NCD</strong></div>
+              <div class="metric-item"><span>Security Type</span><strong>${ncd.security}</strong></div>
             </div>
           </div>
           <a href="${WA_HOST}/${WHATSAPP_NUMBER}?text=${msg}" target="_blank" class="opp-cta">
