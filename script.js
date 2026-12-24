@@ -1,94 +1,85 @@
-const WHATSAPP_NUMBER = "919608888804"; // यहाँ अपना 10 अंकों का WhatsApp नंबर (91 के साथ) डालें
-const LOCAL_JSON_FILES = ["./nav_data.json", "./schemes.json", "./data.json"]; // आपकी होस्टिंग की JSON फाइलें
+const WHATSAPP_NUMBER = "919999999999"; // यहाँ अपना 10 अंकों का WhatsApp नंबर (91 के साथ) डालें
 const MF_HOST = ["https:/", "api.mfapi.in", "mf"].join("/");
 const WA_HOST = ["https:/", "wa.me"].join("/");
 
 let allSchemes = [];
-let localDatabase = {}; // होस्टिंग वाली JSON से लोड हुआ तेज़ डेटा
+let localNavMap = {}; // आपकी nav_data.json फाइल का तेज़ बैकअप डेटा
 let schemeCache = {};
 let currentNavHistory = [];
 
-// ==================== 1. HYBRID HOSTING JSON + LIVE API ENGINE ====================
+// ==================== 1. INITIALIZE ALL SCHEMES & LOCAL NAV_DATA.JSON ====================
 async function initMutualFunds() {
   const statusEl = document.getElementById("search-status");
-  statusEl.textContent = "⚡ Loading Fast Wealth Database...";
+  statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
+  statusEl.style.color = "#d97706";
 
-  // Step 1: पहले आपकी होस्टिंग वाली स्थानीय JSON फाइल से डेटा लोड करें (0.01 सेकंड स्पीड)
-  let localLoaded = false;
-  for (const filePath of LOCAL_JSON_FILES) {
-    try {
-      const res = await fetch(filePath);
-      if (res.ok) {
-        const json = await res.json();
-        parseLocalJson(json);
-        if (allSchemes.length > 0) {
-          localLoaded = true;
-          statusEl.textContent = `⚡ Instant Hosting Data Ready! (${allSchemes.length.toLocaleString()} Schemes)`;
-          statusEl.style.color = "#059669";
-          break;
-        }
-      }
-    } catch (e) {}
-  }
+  // Step 1: आपकी GitHub/Hosting वाली nav_data.json फाइल को बैकग्राउंड में लोड करें
+  loadLocalBackupJson();
 
-  // Default fund load (HDFC Small Cap Fund)
+  // Step 2: Default fund load (HDFC Small Cap Fund)
   loadSchemeDetails(125497);
 
-  // Step 2: बैकग्राउंड में सभी 40,000+ स्कीमों की मास्टर लिस्ट भी सिंक करें (ताकि कोई भी फंड न छूटे)
-  try {
-    const saved = localStorage.getItem("vw_master_schemes_v4");
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
-        mergeSchemeLists(parsed.data);
-        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready!`;
-        statusEl.style.color = "#059669";
-        return;
+  // Step 3: सभी 40,000+ स्कीमों की मास्टर लिस्ट लोड व कैश करें
+  for (let i = 1; i <= 3; i++) {
+    try {
+      const saved = localStorage.getItem("vw_master_schemes_v5");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
+          mergeSchemeLists(parsed.data);
+          statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready!`;
+          statusEl.style.color = "#059669";
+          return;
+        }
       }
-    }
 
-    const res = await fetch(MF_HOST);
-    if (res.ok) {
-      const apiList = await res.json();
-      if (Array.isArray(apiList) && apiList.length > 5000) {
-        mergeSchemeLists(apiList);
+      const res = await fetch(MF_HOST);
+      if (!res.ok) throw new Error("Fetch failed");
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 5000) {
+        mergeSchemeLists(data);
         statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready!`;
         statusEl.style.color = "#059669";
         try {
-          localStorage.setItem("vw_master_schemes_v4", JSON.stringify({ time: Date.now(), data: apiList }));
+          localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data }));
         } catch (e) {}
+        return;
       }
-    }
-  } catch (e) {
-    if (!localLoaded) {
-      statusEl.textContent = "✓ Live Search Ready! Fund ka naam type karein.";
-      statusEl.style.color = "#059669";
+    } catch (e) {
+      await new Promise(r => setTimeout(r, 1500));
     }
   }
+  statusEl.textContent = "✓ Live Search Ready! Fund ka naam type karein.";
+  statusEl.style.color = "#059669";
 }
 
-// आपकी होस्टिंग वाली JSON के अलग-अलग फॉर्मेट को समझने वाला स्मार्ट पार्सर
-function parseLocalJson(json) {
-  if (Array.isArray(json)) {
-    json.forEach(item => {
-      const code = String(item.schemeCode || item.code || item.id || "");
-      const name = item.schemeName || item.name || (item.meta && item.meta.scheme_name);
-      if (code && name) {
-        allSchemes.push({ schemeCode: code, schemeName: name });
-        if (item.data) localDatabase[code] = item;
-      }
-    });
-  } else if (typeof json === "object" && json !== null) {
-    // यदि JSON ऑब्जेक्ट { "125497": { meta: ..., data: [...] } } के रूप में है
-    Object.keys(json).forEach(key => {
-      const entry = json[key];
-      const name = (entry.meta && entry.meta.scheme_name) || entry.schemeName || entry.name;
-      if (name) {
-        allSchemes.push({ schemeCode: String(key), schemeName: name });
-        if (entry.data) localDatabase[String(key)] = entry;
-      }
-    });
-  }
+async function loadLocalBackupJson() {
+  try {
+    const res = await fetch("./nav_data.json?v=" + new Date().toISOString().slice(0, 10));
+    if (!res.ok) return;
+    const json = await res.json();
+    if (!json) return;
+
+    if (Array.isArray(json)) {
+      json.forEach(item => {
+        const code = String(item.schemeCode || item.code || item.scheme_code || "");
+        const name = item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
+        if (code) {
+          localNavMap[code] = item;
+          if (name) allSchemes.push({ schemeCode: code, schemeName: name });
+        }
+      });
+    } else if (typeof json === "object") {
+      const source = json.schemes || json.data || json;
+      Object.keys(source).forEach(k => {
+        const val = source[k];
+        const code = String(val.schemeCode || val.code || k);
+        const name = val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name);
+        localNavMap[code] = val;
+        if (name) allSchemes.push({ schemeCode: code, schemeName: name });
+      });
+    }
+  } catch (e) {}
 }
 
 function mergeSchemeLists(apiList) {
@@ -129,7 +120,7 @@ searchInput.addEventListener("input", () => {
     return;
   }
 
-  dropdown.innerHTML = `<div class="search-item">🔍 Searching "${query}"...</div>`;
+  dropdown.innerHTML = `<div class="search-item">🔍 Searching "${query}" across all AMCs...</div>`;
   dropdown.style.display = "block";
 
   searchTimeout = setTimeout(async () => {
@@ -141,7 +132,14 @@ searchInput.addEventListener("input", () => {
         const broad = await res2.json();
         apiMatches = broad.filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)));
       }
-      renderSearchDropdown((apiMatches || []).slice(0, 60));
+      const sorted = (apiMatches || [])
+        .sort((a, b) => {
+          const aGrowth = a.schemeName.toLowerCase().includes("growth") ? 0 : 1;
+          const bGrowth = b.schemeName.toLowerCase().includes("growth") ? 0 : 1;
+          return aGrowth - bGrowth;
+        })
+        .slice(0, 60);
+      renderSearchDropdown(sorted);
     } catch (err) {
       dropdown.innerHTML = `<div class="search-item">⚠ Server thoda slow hai, 2 second baad try karein</div>`;
     }
@@ -173,40 +171,75 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
-// ==================== 3. INSTANT SCHEME & GRAPH LOADER ====================
+// ==================== 3. LARGE-FUND SAFE LOADER + LOCAL JSON FALLBACK ====================
 async function loadSchemeDetails(code) {
   code = String(code);
 
-  // 1. पहले होस्टिंग वाली JSON या मेमोरी कैश से 0.01 सेकंड में डेटा व ग्राफ दिखाएं
-  if (localDatabase[code]) {
-    applySchemeData(localDatabase[code]);
-    return;
-  }
+  // 1. यदि पहले से मेमोरी कैश में है तो 0.01 सेकंड में दिखाएं
   if (schemeCache[code]) {
     applySchemeData(schemeCache[code]);
     return;
   }
 
-  document.getElementById("scheme-name").textContent = "Loading scheme & graph...";
+  // सर्च लिस्ट से फंड का नाम तुरंत स्क्रीन पर लगाएं
+  const matchedScheme = allSchemes.find(s => String(s.schemeCode) === code);
+  if (matchedScheme) {
+    document.getElementById("scheme-name").textContent = matchedScheme.schemeName;
+  } else {
+    document.getElementById("scheme-name").textContent = "Loading scheme data...";
+  }
   document.getElementById("latest-nav").textContent = "Loading…";
 
-  // 2. यदि फंड लोकल JSON में नहीं है तो लाइव API से तुरंत लाएं
+  // यदि लोकल nav_data.json में पूरा इतिहास उपलब्ध है तो तुरंत उपयोग करें
+  if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
+    schemeCache[code] = localNavMap[code];
+    applySchemeData(localNavMap[code]);
+    return;
+  }
+
+  // 3.5 सेकंड में लाइव API न आए तो तुरंत nav_data.json से ताज़ा NAV दिखा दें
+  const fallbackTimer = setTimeout(() => {
+    if (localNavMap[code]) {
+      const item = localNavMap[code];
+      const navVal = parseFloat(item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
+      const navDate = item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
+      const sCat = item.category || item.scheme_category || (item.meta && item.meta.scheme_category) || "Mutual Fund";
+      const sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
+
+      if (!isNaN(navVal)) {
+        document.getElementById("scheme-meta").textContent = `${sCat} · ${sAmc}`;
+        document.getElementById("latest-nav").textContent = `₹${navVal.toFixed(4)}`;
+        document.getElementById("nav-date").textContent = `As on ${navDate} (GitHub Cache)`;
+      }
+    }
+  }, 3500);
+
+  // 25 सेकंड Timeout के साथ पूरा इतिहास और ग्राफ लाएं (HDFC Flexi Cap जैसे पुराने फंड्स के लिए)
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const res = await fetch(`${MF_HOST}/${code}`);
-      if (!res.ok) throw new Error("Network error");
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 25000);
+      const res = await fetch(`${MF_HOST}/${code}`, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (!res.ok) throw new Error("Server busy");
       const json = await res.json();
+      clearTimeout(fallbackTimer);
+
       if (!json || !json.data || json.data.length === 0) return;
 
       schemeCache[code] = json;
       applySchemeData(json);
       return;
     } catch (e) {
-      if (attempt === 3) {
-        document.getElementById("scheme-name").textContent = "Server busy, please click the fund again.";
-        document.getElementById("latest-nav").textContent = "—";
+      if (attempt < 3) {
+        await new Promise(r => setTimeout(r, 1500));
       } else {
-        await new Promise(r => setTimeout(r, 900));
+        clearTimeout(fallbackTimer);
+        if (!localNavMap[code]) {
+          document.getElementById("latest-nav").textContent = "Slow API";
+          document.getElementById("nav-date").textContent = "Click fund again to retry";
+        }
       }
     }
   }
@@ -605,78 +638,3 @@ document.addEventListener("DOMContentLoaded", () => {
   renderOpportunities();
   initMutualFunds();
 });
-
-// ==================== FAST LOCAL NAV_DATA.JSON AUTO-BACKUP ENGINE ====================
-(function activateLocalJsonFallback() {
-  let localNavMap = {};
-  let isLocalReady = false;
-
-  // 1. बैकग्राउंड में nav_data.json को तुरंत लोड करें
-  fetch("./nav_data.json?v=" + new Date().toISOString().slice(0, 10))
-    .then(res => res.ok ? res.json() : null)
-    .then(json => {
-      if (!json) return;
-
-      // हर संभावित JSON फॉर्मेट को ऑटो-डिटेक्ट करें
-      if (Array.isArray(json)) {
-        json.forEach(item => {
-          const code = String(item.schemeCode || item.code || item.scheme_code || "");
-          if (code) localNavMap[code] = item;
-        });
-      } else if (typeof json === "object") {
-        const source = json.schemes || json.data || json;
-        Object.keys(source).forEach(k => {
-          const val = source[k];
-          const code = String(val.schemeCode || val.code || k);
-          localNavMap[code] = val;
-        });
-      }
-
-      isLocalReady = Object.keys(localNavMap).length > 0;
-      if (isLocalReady) {
-        const statusEl = document.getElementById("search-status");
-        if (statusEl) {
-          statusEl.textContent = `⚡ Instant Search & Backup Ready! (${Object.keys(localNavMap).length.toLocaleString()} Schemes)`;
-          statusEl.style.color = "#059669";
-        }
-      }
-    })
-    .catch(() => {});
-
-  // 2. यदि लाइव API व्यस्त हो या 3.5 सेकंड में जवाब न दे, तो तुरंत nav_data.json से NAV दिखाएं
-  const originalLoadScheme = window.loadSchemeDetails;
-  if (typeof originalLoadScheme === "function") {
-    window.loadSchemeDetails = async function(code) {
-      const strCode = String(code);
-      let backupApplied = false;
-
-      // 3.5 सेकंड के अंदर लाइव API से पूरा इतिहास/चार्ट न आए, तो तुरंत nav_data.json का ताज़ा NAV स्क्रीन पर दिखा दें
-      const fallbackTimer = setTimeout(() => {
-        if (isLocalReady && localNavMap[strCode]) {
-          const item = localNavMap[strCode];
-          const navVal = parseFloat(item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
-          const navDate = item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
-          const sName = item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
-          const sCat = item.category || item.scheme_category || (item.meta && item.meta.scheme_category) || "Mutual Fund";
-          const sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
-
-          if (!isNaN(navVal)) {
-            if (sName) document.getElementById("scheme-name").textContent = sName;
-            document.getElementById("scheme-meta").textContent = `${sCat} · ${sAmc}`;
-            document.getElementById("latest-nav").textContent = `₹${navVal.toFixed(4)}`;
-            document.getElementById("nav-date").textContent = `As on ${navDate} (GitHub Cache)`;
-            backupApplied = true;
-          }
-        }
-      }, 3500);
-
-      try {
-        await originalLoadScheme.apply(this, arguments);
-        clearTimeout(fallbackTimer);
-      } catch (err) {
-        clearTimeout(fallbackTimer);
-      }
-    };
-  }
-})();
-
