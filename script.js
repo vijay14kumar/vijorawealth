@@ -687,7 +687,7 @@ async function renderOpportunities() {
 
   if (nfoGrid) {
     nfoGrid.innerHTML = activeNFOs.map(nfo => {
-      const msg = encodeURIComponent(`Namaste Vijora Wealth, mujhe *${nfo.name}* NFO me invest karne ki jankari chahiye.`);
+      const msg = encodeURIComponent(`नमस्ते Vijora Wealth, मुझे *${nfo.name}* NFO में निवेश करने की जानकारी चाहिए।`);
       return `
         <div class="opp-card">
           <div>
@@ -719,7 +719,7 @@ async function renderOpportunities() {
     }
 
     ncdGrid.innerHTML = manualNCDs.map(ncd => {
-      const msg = encodeURIComponent(`Namaste Vijora Wealth, mujhe *${ncd.name}* (${ncd.coupon}) NCD me invest karna hai.`);
+      const msg = encodeURIComponent(`नमस्ते Vijora Wealth, मुझे *${ncd.name}* (${ncd.coupon}) NCD में निवेश करने की जानकारी चाहिए।`);
       return `
         <div class="opp-card">
           <div>
