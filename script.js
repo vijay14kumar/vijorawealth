@@ -1,6 +1,6 @@
 // ==========================================
 // VIJORA WEALTH - COMPLETE MUTUAL FUND ENGINE
-// Fixed URLs + Multi-Proxy + Full UI Sync
+// Fixed API URLs + Multi-Proxy + Full UI Sync
 // ==========================================
 
 let allSchemes = [];
@@ -22,16 +22,14 @@ async function loadSchemeList() {
 
 // 2. सही URL और Multi-Proxy Fallback वाला स्मार्ट फ़ंक्शन
 async function fetchWithFallback(targetUrl) {
-  const endpoints = [
-    targetUrl,
-    `https://allorigins.win{encodeURIComponent(targetUrl)}`,
-    `https://codetabs.com{encodeURIComponent(targetUrl)}`
-  ];
+  const proxy1 = 'https://allorigins.win' + encodeURIComponent(targetUrl);
+  const proxy2 = 'https://codetabs.com' + encodeURIComponent(targetUrl);
+  const endpoints = [targetUrl, proxy1, proxy2];
 
   for (const url of endpoints) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 7000);
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       const response = await fetch(url, { signal: controller.signal });
       clearTimeout(timeoutId);
@@ -67,7 +65,7 @@ async function loadFundDetails(schemeCode, schemeName = '') {
   if (statusEl) statusEl.innerText = 'Loading full historical NAV graph & returns...';
 
   try {
-    const result = await fetchWithFallback(`https://mfapi.in{schemeCode}`);
+    const result = await fetchWithFallback('https://mfapi.in' + schemeCode);
     const navList = result.data;
     const meta = result.meta || {};
     currentFundData = navList;
@@ -77,12 +75,10 @@ async function loadFundDetails(schemeCode, schemeName = '') {
     const inceptionNav = parseFloat(navList[navList.length - 1].nav);
     const inceptionDate = navList[navList.length - 1].date;
 
-    // 52-Week High & Low (पिछले ~250 ट्रेडिंग दिन)
     const oneYearSlice = navList.slice(0, 250).map(d => parseFloat(d.nav));
     const high52W = Math.max(...oneYearSlice);
     const low52W = Math.min(...oneYearSlice);
 
-    // सभी अवधियों के रिटर्न कैलकुलेट करें
     const stats = calculateAllMetrics(navList, latestNav, inceptionNav);
 
     if (statusEl) statusEl.innerText = '';
@@ -101,7 +97,7 @@ async function loadFundDetails(schemeCode, schemeName = '') {
     });
   } catch (err) {
     if (statusEl) {
-      statusEl.innerText = 'Server thoda busy hai, kripya 5 second baad dobara try karein.';
+      statusEl.innerText = 'Full history server busy hai. Kripya 5 second baad retry karein.';
     }
   }
 }
@@ -148,16 +144,15 @@ function updateAllUI(d) {
   };
 
   setByIds(['schemeName', 'fundTitle', 'selectedSchemeName'], d.schemeName);
-  setByIds(['schemeMeta', 'fundCategory'], `${d.category} · ${d.fundHouse}`);
-  setByIds(['latestNav', 'navValue'], `₹${d.latestNav.toFixed(2)}`);
-  setByIds(['navDate', 'latestDate'], `As on ${d.latestDate}`);
+  setByIds(['schemeMeta', 'fundCategory'], d.category + ' · ' + d.fundHouse);
+  setByIds(['latestNav', 'navValue'], '₹' + d.latestNav.toFixed(2));
+  setByIds(['navDate', 'latestDate'], 'As on ' + d.latestDate);
   setByIds(['ret1Y', 'return1Y', 'hero1Y'], d.stats.ret1Y);
   setByIds(['retMax', 'sinceInception'], d.stats.retMax);
-  setByIds(['inceptionDate'], `Since ${d.inceptionDate}`);
-  setByIds(['low52W', 'week52Low'], `₹${d.low52W.toFixed(2)}`);
-  setByIds(['high52W', 'week52High'], `₹${d.high52W.toFixed(2)}`);
+  setByIds(['inceptionDate'], 'Since ' + d.inceptionDate);
+  setByIds(['low52W', 'week52Low'], '₹' + d.low52W.toFixed(2));
+  setByIds(['high52W', 'week52High'], '₹' + d.high52W.toFixed(2));
 
-  // Trailing Returns
   setByIds(['tr1M', 'ret1M'], d.stats.ret1M);
   setByIds(['tr3M', 'ret3M'], d.stats.ret3M);
   setByIds(['tr6M', 'ret6M'], d.stats.ret6M);
@@ -165,7 +160,6 @@ function updateAllUI(d) {
   setByIds(['tr3Y', 'ret3Y'], d.stats.ret3Y);
   setByIds(['tr5Y', 'ret5Y'], d.stats.ret5Y);
 
-  // Lumpsum ₹1,00,000 Value
   setByIds(['lump1Y', 'val1Y'], d.stats.lump1Y);
   setByIds(['lump3Y', 'val3Y'], d.stats.lump3Y);
   setByIds(['lump5Y', 'val5Y'], d.stats.lump5Y);
@@ -173,7 +167,7 @@ function updateAllUI(d) {
   renderChart(d.navList, 250);
 }
 
-// 7. चार्ट रेंडरिंग फ़ंक्शन (1Y, 3Y, 5Y, MAX सपोर्ट के साथ)
+// 7. चार्ट रेंडरिंग फ़ंक्शन
 function renderChart(navList, daysCount) {
   const canvas = document.getElementById('navChart');
   if (!canvas || typeof Chart === 'undefined') return;
@@ -206,8 +200,6 @@ function renderChart(navList, daysCount) {
 // 8. पेज लोड होने पर इनिशियलाइज़ करें
 document.addEventListener('DOMContentLoaded', async () => {
   await loadSchemeList();
-
-  // डिफ़ॉल्ट रूप से Parag Parikh Flexi Cap Fund (122639) लोड करें
   loadFundDetails(122639, 'Parag Parikh Flexi Cap Fund - Direct Plan - Growth');
 
   const searchInput = document.getElementById('fundSearch') || document.getElementById('searchInput') || document.querySelector('input[type="text"]');
@@ -217,12 +209,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     searchInput.addEventListener('input', (e) => {
       const matches = searchFunds(e.target.value);
       resultsBox.style.display = matches.length ? 'block' : 'none';
-      resultsBox.innerHTML = matches.map(m => `
-        <div class="search-item" style="padding:10px; cursor:pointer; border-bottom:1px solid #eee; background:#fff;"
-             onclick="loadFundDetails(${m.schemeCode}, '${m.schemeName.replace(/'/g, "\\'")}'); document.getElementById('searchResults').style.display='none';">
+      resultsBox.innerHTML = matches.map(m => {
+        const safeName = m.schemeName.replace(/'/g, "\\'");
+        return `<div class="search-item" style="padding:10px; cursor:pointer; border-bottom:1px solid #eee; background:#fff;"
+             onclick="loadFundDetails(${m.schemeCode}, '${safeName}'); document.getElementById('searchResults').style.display='none';">
           <strong>${m.schemeName}</strong>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     });
   }
 });
