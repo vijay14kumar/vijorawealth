@@ -1,38 +1,37 @@
 // ==========================================
-// VIJORA WEALTH - MUTUAL FUND LIVE EXPLORER
-// Multi-Proxy Fallback + Local JSON Cache
+// VIJORA WEALTH - COMPLETE MUTUAL FUND ENGINE
+// Fixed URLs + Multi-Proxy + Full UI Sync
 // ==========================================
 
 let allSchemes = [];
 let navChartInstance = null;
+let currentFundData = null;
 
-// 1. तेज़ सर्च के लिए लोकल 4.8 MB JSON लोड करें
+// 1. लोकल 4.8 MB JSON लोड करें
 async function loadSchemeList() {
   try {
     const res = await fetch('./nav_data.json');
     if (res.ok) {
       allSchemes = await res.json();
-      console.log(`Loaded ${allSchemes.length} schemes from local JSON.`);
     }
   } catch (err) {
-    console.warn('Local JSON load failed, falling back to live API list.');
     const fallback = await fetchWithFallback('https://mfapi.in');
     if (Array.isArray(fallback)) allSchemes = fallback;
   }
 }
 
-// 2. बिना CORS एरर के हिस्टोरिकल NAV डेटा लाने वाला स्मार्ट फ़ंक्शन
+// 2. सही URL और Multi-Proxy Fallback वाला स्मार्ट फ़ंक्शन
 async function fetchWithFallback(targetUrl) {
   const endpoints = [
-    targetUrl, // 1. सीधा MFapi.in
-    `https://allorigins.win{encodeURIComponent(targetUrl)}`, // 2. बैकअप प्रॉक्सी 1
-    `https://codetabs.com{encodeURIComponent(targetUrl)}` // 3. बैकअप प्रॉक्सी 2
+    targetUrl,
+    `https://allorigins.win{encodeURIComponent(targetUrl)}`,
+    `https://codetabs.com{encodeURIComponent(targetUrl)}`
   ];
 
   for (const url of endpoints) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000); // 6 सेकंड टाइमआउट
+      const timeoutId = setTimeout(() => controller.abort(), 7000);
 
       const response = await fetch(url, { signal: controller.signal });
       clearTimeout(timeoutId);
@@ -44,7 +43,7 @@ async function fetchWithFallback(targetUrl) {
         return data;
       }
     } catch (error) {
-      console.warn('Proxy attempt failed, trying next route...');
+      console.warn('Trying next proxy route...');
     }
   }
   throw new Error('All servers busy');
@@ -56,37 +55,48 @@ function searchFunds(query) {
   const words = query.toLowerCase().trim().split(/\s+/);
   return allSchemes
     .filter(item => {
-      const name = item.schemeName.toLowerCase();
+      const name = (item.schemeName || '').toLowerCase();
       return words.every(word => name.includes(word));
     })
     .slice(0, 25);
 }
 
-// 4. फंड की पूरी हिस्ट्री, रिटर्न और चार्ट लोड करें
+// 4. फंड की पूरी हिस्ट्री, 52W High/Low, Lumpsum और चार्ट लोड करें
 async function loadFundDetails(schemeCode, schemeName = '') {
   const statusEl = document.getElementById('loadingStatus') || document.getElementById('status');
   if (statusEl) statusEl.innerText = 'Loading full historical NAV graph & returns...';
 
   try {
     const result = await fetchWithFallback(`https://mfapi.in{schemeCode}`);
-    const navList = result.data; // नवीनतम से पुराना डेटा
+    const navList = result.data;
     const meta = result.meta || {};
+    currentFundData = navList;
 
     const latestNav = parseFloat(navList[0].nav);
     const latestDate = navList[0].date;
+    const inceptionNav = parseFloat(navList[navList.length - 1].nav);
+    const inceptionDate = navList[navList.length - 1].date;
 
-    // रिटर्न कैलकुलेशन (1Y, 3Y, 5Y CAGR)
-    const returns = calculateTrailingReturns(navList);
+    // 52-Week High & Low (पिछले ~250 ट्रेडिंग दिन)
+    const oneYearSlice = navList.slice(0, 250).map(d => parseFloat(d.nav));
+    const high52W = Math.max(...oneYearSlice);
+    const low52W = Math.min(...oneYearSlice);
+
+    // सभी अवधियों के रिटर्न कैलकुलेट करें
+    const stats = calculateAllMetrics(navList, latestNav, inceptionNav);
 
     if (statusEl) statusEl.innerText = '';
-    renderFundUI({
-      schemeCode,
+
+    updateAllUI({
       schemeName: meta.scheme_name || schemeName,
-      fundHouse: meta.fund_house || 'N/A',
-      category: meta.scheme_category || 'Mutual Fund',
+      fundHouse: meta.fund_house || 'Mutual Fund',
+      category: meta.scheme_category || 'Equity / Debt',
       latestNav,
       latestDate,
-      returns,
+      inceptionDate,
+      high52W,
+      low52W,
+      stats,
       navList
     });
   } catch (err) {
@@ -96,78 +106,120 @@ async function loadFundDetails(schemeCode, schemeName = '') {
   }
 }
 
-// 5. CAGR और एब्सोल्यूट रिटर्न कैलकुलेटर
-function calculateTrailingReturns(navList) {
-  const latest = parseFloat(navList[0].nav);
-  const getPastNav = (daysAgo) => {
-    const idx = Math.min(Math.round(daysAgo * (250 / 365)), navList.length - 1);
+// 5. Trailing Returns & ₹1,00,000 Lumpsum कैलकुलेशन
+function calculateAllMetrics(navList, latest, inceptionNav) {
+  const getNavAtDays = (days) => {
+    const idx = Math.min(Math.round(days * (250 / 365)), navList.length - 1);
     return parseFloat(navList[idx]?.nav || latest);
   };
 
-  const nav1Y = getPastNav(365);
-  const nav3Y = getPastNav(365 * 3);
-  const nav5Y = getPastNav(365 * 5);
+  const nav1M = getNavAtDays(30);
+  const nav3M = getNavAtDays(90);
+  const nav6M = getNavAtDays(180);
+  const nav1Y = getNavAtDays(365);
+  const nav3Y = getNavAtDays(365 * 3);
+  const nav5Y = getNavAtDays(365 * 5);
+
+  const absRet = (oldNav) => (((latest - oldNav) / oldNav) * 100).toFixed(2) + '%';
+  const cagrRet = (oldNav, yrs) => ((Math.pow(latest / oldNav, 1 / yrs) - 1) * 100).toFixed(2) + '%';
+  const lumpVal = (oldNav) => '₹' + Math.round((100000 / oldNav) * latest).toLocaleString('en-IN');
 
   return {
-    oneYear: (((latest - nav1Y) / nav1Y) * 100).toFixed(2) + '%',
-    threeYear: ((Math.pow(latest / nav3Y, 1 / 3) - 1) * 100).toFixed(2) + '%',
-    fiveYear: ((Math.pow(latest / nav5Y, 1 / 5) - 1) * 100).toFixed(2) + '%'
+    ret1M: absRet(nav1M),
+    ret3M: absRet(nav3M),
+    ret6M: absRet(nav6M),
+    ret1Y: absRet(nav1Y),
+    ret3Y: cagrRet(nav3Y, 3),
+    ret5Y: cagrRet(nav5Y, 5),
+    retMax: absRet(inceptionNav),
+    lump1Y: lumpVal(nav1Y),
+    lump3Y: lumpVal(nav3Y),
+    lump5Y: lumpVal(nav5Y)
   };
 }
 
-// 6. UI और Chart.js अपडेट करें
-function renderFundUI(fund) {
-  const setTxt = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.innerText = val;
-  };
-
-  setTxt('fundTitle', fund.schemeName);
-  setTxt('fundHouse', fund.fundHouse);
-  setTxt('fundCategory', fund.category);
-  setTxt('latestNav', `₹${fund.latestNav.toFixed(2)}`);
-  setTxt('navDate', `As on ${fund.latestDate}`);
-  setTxt('ret1Y', fund.returns.oneYear);
-  setTxt('ret3Y', fund.returns.threeYear);
-  setTxt('ret5Y', fund.returns.fiveYear);
-
-  const canvas = document.getElementById('navChart');
-  if (canvas && typeof Chart !== 'undefined') {
-    const recent = fund.navList.slice(0, 250).reverse();
-    if (navChartInstance) navChartInstance.destroy();
-
-    navChartInstance = new Chart(canvas.getContext('2d'), {
-      type: 'line',
-      data: {
-        labels: recent.map(d => d.date),
-        datasets: [{
-          label: 'NAV (₹)',
-          data: recent.map(d => parseFloat(d.nav)),
-          borderColor: '#0d6efd',
-          backgroundColor: 'rgba(13, 110, 253, 0.1)',
-          fill: true,
-          tension: 0.2,
-          pointRadius: 0
-        }]
-      },
-      options: { responsive: true, maintainAspectRatio: false }
+// 6. वेबपेज के सभी एलिमेंट्स को अपडेट करें
+function updateAllUI(d) {
+  const setByIds = (ids, val) => {
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerText = val;
     });
-  }
+  };
+
+  setByIds(['schemeName', 'fundTitle', 'selectedSchemeName'], d.schemeName);
+  setByIds(['schemeMeta', 'fundCategory'], `${d.category} · ${d.fundHouse}`);
+  setByIds(['latestNav', 'navValue'], `₹${d.latestNav.toFixed(2)}`);
+  setByIds(['navDate', 'latestDate'], `As on ${d.latestDate}`);
+  setByIds(['ret1Y', 'return1Y', 'hero1Y'], d.stats.ret1Y);
+  setByIds(['retMax', 'sinceInception'], d.stats.retMax);
+  setByIds(['inceptionDate'], `Since ${d.inceptionDate}`);
+  setByIds(['low52W', 'week52Low'], `₹${d.low52W.toFixed(2)}`);
+  setByIds(['high52W', 'week52High'], `₹${d.high52W.toFixed(2)}`);
+
+  // Trailing Returns
+  setByIds(['tr1M', 'ret1M'], d.stats.ret1M);
+  setByIds(['tr3M', 'ret3M'], d.stats.ret3M);
+  setByIds(['tr6M', 'ret6M'], d.stats.ret6M);
+  setByIds(['tr1Y'], d.stats.ret1Y);
+  setByIds(['tr3Y', 'ret3Y'], d.stats.ret3Y);
+  setByIds(['tr5Y', 'ret5Y'], d.stats.ret5Y);
+
+  // Lumpsum ₹1,00,000 Value
+  setByIds(['lump1Y', 'val1Y'], d.stats.lump1Y);
+  setByIds(['lump3Y', 'val3Y'], d.stats.lump3Y);
+  setByIds(['lump5Y', 'val5Y'], d.stats.lump5Y);
+
+  renderChart(d.navList, 250);
 }
 
-// पेज लोड होने पर इनिशियलाइज़ करें
-document.addEventListener('DOMContentLoaded', () => {
-  loadSchemeList();
+// 7. चार्ट रेंडरिंग फ़ंक्शन (1Y, 3Y, 5Y, MAX सपोर्ट के साथ)
+function renderChart(navList, daysCount) {
+  const canvas = document.getElementById('navChart');
+  if (!canvas || typeof Chart === 'undefined') return;
 
-  const searchInput = document.getElementById('fundSearch') || document.getElementById('searchInput');
+  const sliced = daysCount === 'MAX' ? [...navList].reverse() : navList.slice(0, daysCount).reverse();
+  if (navChartInstance) navChartInstance.destroy();
+
+  navChartInstance = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: sliced.map(item => item.date),
+      datasets: [{
+        label: 'NAV (₹)',
+        data: sliced.map(item => parseFloat(item.nav)),
+        borderColor: '#0d6efd',
+        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+        fill: true,
+        tension: 0.2,
+        pointRadius: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+// 8. पेज लोड होने पर इनिशियलाइज़ करें
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadSchemeList();
+
+  // डिफ़ॉल्ट रूप से Parag Parikh Flexi Cap Fund (122639) लोड करें
+  loadFundDetails(122639, 'Parag Parikh Flexi Cap Fund - Direct Plan - Growth');
+
+  const searchInput = document.getElementById('fundSearch') || document.getElementById('searchInput') || document.querySelector('input[type="text"]');
   const resultsBox = document.getElementById('searchResults');
 
   if (searchInput && resultsBox) {
     searchInput.addEventListener('input', (e) => {
       const matches = searchFunds(e.target.value);
+      resultsBox.style.display = matches.length ? 'block' : 'none';
       resultsBox.innerHTML = matches.map(m => `
-        <div class="search-item" style="padding:10px; cursor:pointer; border-bottom:1px solid #eee;"
-             onclick="loadFundDetails(${m.schemeCode}, '${m.schemeName.replace(/'/g, "\\'")}')">
+        <div class="search-item" style="padding:10px; cursor:pointer; border-bottom:1px solid #eee; background:#fff;"
+             onclick="loadFundDetails(${m.schemeCode}, '${m.schemeName.replace(/'/g, "\\'")}'); document.getElementById('searchResults').style.display='none';">
           <strong>${m.schemeName}</strong>
         </div>
       `).join('');
