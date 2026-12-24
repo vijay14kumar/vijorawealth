@@ -1,177 +1,173 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vijora Wealth | Live Mutual Fund NAV, NFO & NCD</title>
-  <link rel="stylesheet" href="styles.css" />
-  <link href="https://googleapis.com" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vijora Wealth | Your Wealth Our Vision</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://jsdelivr.net"></script>
 </head>
 <body>
 
-  <!-- Top Sticky Navigation Bar -->
-  <header class="vw-navbar">
-    <div class="vw-container nav-flex">
-      <div class="brand-box">
-        <img src="logo.png" alt="Vijora Wealth Logo" class="brand-logo" onerror="this.style.display='none'">
-        <div>
-          <h1 class="brand-title">VIJORA WEALTH</h1>
-          <span class="brand-tagline">YOUR WEALTH, OUR COMMITMENT.</span>
-        </div>
-      </div>
-      <nav class="nav-links">
-        <a href="#mf-explorer" class="nav-btn active">Live MF NAV</a>
-        <a href="#nfo-section" class="nav-btn">Latest NFO</a>
-        <a href="#ncd-section" class="nav-btn">High-Yield NCD</a>
-      </nav>
-    </div>
-  </header>
-
-  <!-- Main Full-Width Dashboard -->
-  <main class="vw-container main-dashboard">
-
-    <!-- ==================== 1. LIVE MUTUAL FUND EXPLORER ==================== -->
-    <section id="mf-explorer" class="glass-panel">
-      <div class="section-header">
-        <div>
-          <span class="badge-live">● LIVE AMFI DATA</span>
-          <h2>Mutual Fund Live Explorer</h2>
-        </div>
-        <p class="sub-text" id="search-status">⚡ Instant Search Ready! फण्ड का नाम टाइप करें.</p>
-      </div>
-
-      <!-- Search Box & Dropdown -->
-      <div class="search-wrapper">
-        <input 
-          type="text" 
-          id="fund-search" 
-          class="vw-search-input" 
-          placeholder="🔍 म्यूच्यूअल फण्ड का नाम टाइप करें (जैसे: HDFC Flexi Cap, Parag Parikh, SBI Small Cap)..." 
-          autocomplete="off"
-        />
-        <div id="search-results" class="search-dropdown"></div>
-      </div>
-
-     <!-- Quick Fund Chips (100% Regular Plan - Growth) -->
-      <div class="quick-chips">
-        <button class="chip-btn" onclick="selectQuickFund(130502)">HDFC Small Cap</button>
-        <button class="chip-btn" onclick="selectQuickFund(103504)">SBI Large Cap Fund</button>
-        <button class="chip-btn" onclick="selectQuickFund(113177)">Nippon India Small Cap</button>
-        <button class="chip-btn" onclick="selectQuickFund(108466)">ICICI Pru Large Cap</button>
-        <button class="chip-btn" onclick="selectQuickFund(112932)">Mirae Asset Large & Midcap</button>
-      </div>
-
-
-      <!-- Selected Scheme Report Card -->
-      <div id="scheme-report-area" class="report-card">
-        <div class="report-top">
-          <div>
-            <h3 id="scheme-name" class="scheme-heading">Loading scheme...</h3>
-            <p id="scheme-meta" class="scheme-sub">Category · Fund House</p>
-          </div>
-          <div class="report-actions">
-            <button id="whatsapp-share-btn" class="action-btn-green">📲 Share Report on WhatsApp</button>
-            <button id="download-jpg-btn" class="action-btn-navy">⬇ Save Report Card</button>
-          </div>
-        </div>
-
-        <!-- Key Metrics Grid -->
-        <div class="metrics-4-grid">
-          <div class="stat-box">
-            <span>Latest NAV</span>
-            <strong id="latest-nav">—</strong>
-            <small id="nav-date">—</small>
-          </div>
-          <div class="stat-box">
-            <span>1Y Return</span>
-            <strong id="top-1y-return" style="color: #059669;">—</strong>
-            <small>Annualised / Absolute</small>
-          </div>
-          <div class="stat-box">
-            <span>Since Inception (MAX)</span>
-            <strong id="return-max" style="color: #059669;">—</strong>
-            <small id="inception-date">—</small>
-          </div>
-          <div class="stat-box">
-            <span>52-Week Low / High</span>
-            <strong id="week-52-range">—</strong>
-            <small>1-Year Lowest & Peak NAV</small>
-          </div>
-        </div>
-
-        <!-- Ultra-Fast Built-in Interactive SVG Graph -->
-        <div class="chart-container-box">
-          <div class="chart-header">
-            <span id="chart-range-label">NAV Growth Graph (1 Year)</span>
-            <div class="range-btns">
-              <button class="range-btn active" data-range="1Y">1Y</button>
-              <button class="range-btn" data-range="3Y">3Y</button>
-              <button class="range-btn" data-range="5Y">5Y</button>
-              <button class="range-btn" data-range="MAX">MAX</button>
+    <!-- Header -->
+    <header class="vw-header">
+        <div class="vw-brand">
+            <img src="logo.png" alt="Vijora Wealth Logo" class="vw-logo" onerror="this.style.display='none'">
+            <div>
+                <h1>VIJORA WEALTH</h1>
+                <p class="tagline">YOUR WEALTH OUR VISION</p>
             </div>
-          </div>
-          <div id="svg-chart-box" class="canvas-holder" style="position: relative; height: 270px; width: 100%;">
-            <div style="text-align:center; padding-top:110px; color:#64748b;">Loading Graph...</div>
-          </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="vw-container">
+
+        <!-- Navigation Tabs (Sirf selected tab Yellow dikhega) -->
+        <div class="vw-tabs">
+            <button id="btn-mf" class="vw-tab-btn active-tab" onclick="switchVijoraTab('mf')">Live MF NAV</button>
+            <button id="btn-nfo" class="vw-tab-btn" onclick="switchVijoraTab('nfo')">Latest NFO</button>
+            <button id="btn-ncd" class="vw-tab-btn" onclick="switchVijoraTab('ncd')">High-Yield NCD</button>
         </div>
 
-        <!-- Trailing Returns (All Periods) -->
-        <div class="sub-block">
-          <h4>Trailing Returns (All Periods) <span>• CAGR for >1 Year</span></h4>
-          <div class="metrics-6-grid">
-            <div class="stat-box"><span>1 Month</span><strong id="ret-1m">—</strong></div>
-            <div class="stat-box"><span>3 Months</span><strong id="ret-3m">—</strong></div>
-            <div class="stat-box"><span>6 Months</span><strong id="ret-6m">—</strong></div>
-            <div class="stat-box"><span>1 Year</span><strong id="ret-1y">—</strong></div>
-            <div class="stat-box"><span>3 Years</span><strong id="ret-3y">—</strong></div>
-            <div class="stat-box"><span>5 Years</span><strong id="ret-5y">—</strong></div>
-          </div>
-        </div>
+        <!-- ========================================== -->
+        <!-- TAB 1: LIVE MF NAV SECTION (Default Open)  -->
+        <!-- ========================================== -->
+        <section id="sec-mf" class="vw-tab-section" style="display: block;">
+            <div class="card">
+                <h2>Live Mutual Fund NAV Explorer</h2>
+                <p id="status-msg" class="status-text">Schemes load ho rahi hain...</p>
+                
+                <div class="search-box">
+                    <input type="text" id="mf-search-input" placeholder="Fund ka naam type karein (e.g. HDFC Flexi Cap, Nippon Small Cap)..." onkeyup="filterFunds()">
+                    <ul id="mf-suggestions" class="suggestions-list"></ul>
+                </div>
 
-        <!-- Lumpsum Value Today -->
-        <div class="sub-block">
-          <h4>If You Invested ₹1,00,000 (Lumpsum Value Today)</h4>
-          <div class="metrics-3-grid">
-            <div class="stat-box"><span>1 Year Ago (₹1,00,000)</span><strong id="lump-1y">—</strong></div>
-            <div class="stat-box"><span>3 Years Ago (₹1,00,000)</span><strong id="lump-3y">—</strong></div>
-            <div class="stat-box"><span>5 Years Ago (₹1,00,000)</span><strong id="lump-5y">—</strong></div>
-          </div>
-        </div>
-      </div>
-    </section>
+                <!-- Fund Details & Chart Box -->
+                <div id="mf-result-card" class="result-card" style="display: none;">
+                    <div class="fund-header">
+                        <div>
+                            <h3 id="fund-name">Fund Name</h3>
+                            <span id="fund-category" class="badge">Category</span>
+                        </div>
+                        <div class="nav-box">
+                            <span class="nav-label">Latest NAV</span>
+                            <h2 id="fund-nav">₹0.00</h2>
+                            <small id="fund-date">Date: --</small>
+                        </div>
+                    </div>
 
-    <!-- ==================== 2. NEW NFO SECTION ==================== -->
-    <section id="nfo-section" class="glass-panel mt-section">
-      <div class="section-header">
-        <div>
-          <span class="badge-nfo">NEW FUND OFFERS</span>
-          <h2>Open & Upcoming NFOs</h2>
-        </div>
-        <p class="sub-text">₹10 की शुरुआती NAV पर नए म्यूचुअल फंड्स में निवेश के अवसर</p>
-      </div>
-      <div id="nfo-grid" class="opportunities-grid"></div>
-    </section>
+                    <!-- Chart -->
+                    <div class="chart-container">
+                        <canvas id="navChart"></canvas>
+                    </div>
 
-    <!-- ==================== 3. NEW NCD SECTION ==================== -->
-    <section id="ncd-section" class="glass-panel mt-section">
-      <div class="section-header">
-        <div>
-          <span class="badge-ncd">FIXED INCOME • BONDS</span>
-          <h2>Active & Recent NCD Issues</h2>
-        </div>
-        <p class="sub-text">फिक्स्ड ब्याज दर (Fixed Coupon) और निश्चित अवधि वाले कॉर्पोरेट बॉन्ड्स</p>
-      </div>
-      <div id="ncd-grid" class="opportunities-grid"></div>
-    </section>
+                    <!-- Quick SIP / Lumpsum Estimator -->
+                    <div class="calc-box">
+                        <h4>Quick Return Estimator</h4>
+                        <div class="calc-inputs">
+                            <input type="number" id="invest-amount" value="10000" placeholder="Amount (₹)">
+                            <select id="invest-years">
+                                <option value="1">1 Year</option>
+                                <option value="3">3 Years</option>
+                                <option value="5" selected>5 Years</option>
+                                <option value="10">10 Years</option>
+                            </select>
+                            <button onclick="calculateReturn()" class="action-btn">Calculate</button>
+                        </div>
+                        <p id="calc-output" class="calc-result"></p>
+                    </div>
 
-  </main>
+                    <!-- WhatsApp Share -->
+                    <button onclick="shareOnWhatsApp()" class="whatsapp-btn">Share Report on WhatsApp</button>
+                </div>
+            </div>
+        </section>
 
-  <footer class="vw-footer">
-    <div class="vw-container">
-      <p>© 2026 <strong>Vijora Wealth</strong> — YOUR WEALTH. OUR VISION. | Mutual Fund & NCD investments are subject to market and credit risks.</p>
-    </div>
-  </footer>
+        <!-- ========================================== -->
+        <!-- TAB 2: LATEST NFO SECTION (Default Hidden) -->
+        <!-- ========================================== -->
+        <section id="sec-nfo" class="vw-tab-section" style="display: none;">
+            <div class="card">
+                <h2>Latest New Fund Offers (NFO)</h2>
+                <p class="section-sub">Abhi open chal rahe top NFOs mein invest karein:</p>
 
-  <script src="script.js"></script>
+                <div class="product-grid">
+                    <div class="product-item">
+                        <span class="badge open-badge">OPEN NOW</span>
+                        <h3>HDFC Manufacturing Fund - NFO</h3>
+                        <p><strong>Category:</strong> Sectoral / Thematic</p>
+                        <p><strong>Min. Investment:</strong> ₹100 (SIP) / ₹5,000 (Lumpsum)</p>
+                        <p><strong>Offer Price:</strong> ₹10 per unit</p>
+                        <button class="inquire-btn" onclick="inquireProduct('HDFC Manufacturing Fund NFO')">Apply / Details Mangwayein</button>
+                    </div>
+
+                    <div class="product-item">
+                        <span class="badge open-badge">OPEN NOW</span>
+                        <h3>Nippon India Innovation Fund - NFO</h3>
+                        <p><strong>Category:</strong> Equity - Thematic</p>
+                        <p><strong>Min. Investment:</strong> ₹500 (SIP) / ₹5,000 (Lumpsum)</p>
+                        <p><strong>Offer Price:</strong> ₹10 per unit</p>
+                        <button class="inquire-btn" onclick="inquireProduct('Nippon India Innovation Fund NFO')">Apply / Details Mangwayein</button>
+                    </div>
+
+                    <div class="product-item">
+                        <span class="badge open-badge">OPEN NOW</span>
+                        <h3>SBI Energy Opportunities Fund - NFO</h3>
+                        <p><strong>Category:</strong> Equity - Energy Theme</p>
+                        <p><strong>Min. Investment:</strong> ₹500 (SIP) / ₹5,000 (Lumpsum)</p>
+                        <p><strong>Offer Price:</strong> ₹10 per unit</p>
+                        <button class="inquire-btn" onclick="inquireProduct('SBI Energy Opportunities Fund NFO')">Apply / Details Mangwayein</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: HIGH-YIELD NCD SECTION (Hidden)     -->
+        <!-- ========================================== -->
+        <section id="sec-ncd" class="vw-tab-section" style="display: none;">
+            <div class="card">
+                <h2>High-Yield NCDs & Corporate Bonds</h2>
+                <p class="section-sub">Fixed return aur regular interest ke liye top rated NCDs:</p>
+
+                <div class="product-grid">
+                    <div class="product-item">
+                        <span class="badge yield-badge">9.75% p.a.</span>
+                        <h3>Muthoot Finance Ltd. NCD</h3>
+                        <p><strong>Credit Rating:</strong> CRISIL AA+/Stable</p>
+                        <p><strong>Tenure:</strong> 36 / 60 Months</p>
+                        <p><strong>Interest Payout:</strong> Monthly / Annual</p>
+                        <button class="inquire-btn" onclick="inquireProduct('Muthoot Finance NCD (9.75%)')">Invest / Brochure Mangwayein</button>
+                    </div>
+
+                    <div class="product-item">
+                        <span class="badge yield-badge">10.25% p.a.</span>
+                        <h3>IIFL Finance Secured NCD</h3>
+                        <p><strong>Credit Rating:</strong> CRISIL AA/Stable</p>
+                        <p><strong>Tenure:</strong> 24 / 48 Months</p>
+                        <p><strong>Interest Payout:</strong> Monthly / Cumulative</p>
+                        <button class="inquire-btn" onclick="inquireProduct('IIFL Finance NCD (10.25%)')">Invest / Brochure Mangwayein</button>
+                    </div>
+
+                    <div class="product-item">
+                        <span class="badge yield-badge">9.50% p.a.</span>
+                        <h3>Shriram Finance Ltd. NCD</h3>
+                        <p><strong>Credit Rating:</strong> IND AA+/Stable</p>
+                        <p><strong>Tenure:</strong> 36 Months</p>
+                        <p><strong>Interest Payout:</strong> Monthly / Annual</p>
+                        <button class="inquire-btn" onclick="inquireProduct('Shriram Finance NCD (9.50%)')">Invest / Brochure Mangwayein</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="vw-footer">
+        <p>© 2026 Vijora Wealth. Mutual Fund & NCD investments are subject to market risks.</p>
+    </footer>
+
+    <script src="script.js"></script>
 </body>
 </html>
