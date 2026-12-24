@@ -250,7 +250,7 @@ if (searchInput && dropdown) {
 function renderSearchDropdown(list) {
   if (!dropdown) return;
   if (!list || list.length === 0) {
-    dropdown.innerHTML = `<div class="search-item">Koi scheme nahi mili — spelling check karein</div>`;
+    dropdown.innerHTML = `<div class="search-item">No scheme found — please check the spelling</div>`;
   } else {
     dropdown.innerHTML = list
       .map(m => `<div class="search-item" onclick="selectScheme('${m.schemeCode}')">${m.schemeName}</div>`)
@@ -715,7 +715,7 @@ async function renderOpportunities() {
 
   if (nfoGrid) {
     nfoGrid.innerHTML = activeNFOs.map(nfo => {
-      const msg = encodeURIComponent(`नमस्ते Vijora Wealth, मुझे *${nfo.name}* NFO में निवेश करने की जानकारी चाहिए।`);
+      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like some information on investing in the *${nfo.name}* NFO.`);
       return `
         <div class="opp-card">
           <div>
@@ -742,12 +742,12 @@ async function renderOpportunities() {
   if (ncdGrid) {
     const manualNCDs = await fetchManualNCDs();
     if (manualNCDs.length === 0) {
-      ncdGrid.innerHTML = `<p style="color:#64748b; padding:12px;">Abhi koi active NCD issue list nahi hai.</p>`;
+      ncdGrid.innerHTML = `<p style="color:#64748b; padding:12px;">There Are Currently No Active NCD Issues Listed.</p>`;
       return;
     }
 
     ncdGrid.innerHTML = manualNCDs.map(ncd => {
-      const msg = encodeURIComponent(`नमस्ते Vijora Wealth, मुझे *${ncd.name}* (${ncd.coupon}) NCD में निवेश करने की जानकारी चाहिए।`);
+      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like some information on investing in the *${ncd.name}* (${ncd.coupon}) NCD.`);
       return `
         <div class="opp-card">
           <div>
