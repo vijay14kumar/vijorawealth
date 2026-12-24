@@ -1,6 +1,5 @@
 // ==================== 0. TAB SWITCHING (LIVE MF / NFO / NCD) ====================
 function switchSection(tabName) {
-  // 1. Teeno sections ko hide karein
   const secMf = document.getElementById("section-mf");
   const secNfo = document.getElementById("section-nfo");
   const secNcd = document.getElementById("section-ncd");
@@ -9,7 +8,6 @@ function switchSection(tabName) {
   if (secNfo) secNfo.style.display = "none";
   if (secNcd) secNcd.style.display = "none";
 
-  // 2. Teeno buttons se 'active' (Gold/Yellow) class hatayein
   const tabMf = document.getElementById("tab-mf");
   const tabNfo = document.getElementById("tab-nfo");
   const tabNcd = document.getElementById("tab-ncd");
@@ -18,7 +16,6 @@ function switchSection(tabName) {
   if (tabNfo) tabNfo.classList.remove("active");
   if (tabNcd) tabNcd.classList.remove("active");
 
-  // 3. Jis button par click hua hai use Gold/Yellow karein aur sirf uska section dikhayein
   const activeSection = document.getElementById("section-" + tabName);
   const activeTab = document.getElementById("tab-" + tabName);
 
@@ -27,14 +24,11 @@ function switchSection(tabName) {
 }
 
 // ==========================================
-// 1. कैश और API कॉन्फ़िगरेशन (1 घंटे का कैश)
+// 1. CACHE & API CONFIGURATION
 // ==========================================
 const CACHE_DURATION = 60 * 60 * 1000;
 const MF_API_BASE = "https://mfapi.in";
 
-/**
- * टाइमआउट और ऑटो-रीट्राई के साथ सुरक्षित Fetch फ़ंक्शन
- */
 async function fetchWithRetry(url, retries = 3, delay = 1200, timeout = 8000) {
   for (let attempt = 1; attempt <= retries; attempt++) {
     const controller = new AbortController();
@@ -45,24 +39,21 @@ async function fetchWithRetry(url, retries = 3, delay = 1200, timeout = 8000) {
       clearTimeout(timer);
 
       if (!response.ok) {
-        throw new Error(`HTTP त्रुटि: ${response.status}`);
+        throw new Error(`HTTP Error: ${response.status}`);
       }
       return await response.json();
     } catch (error) {
       clearTimeout(timer);
-      console.warn(`प्रयास ${attempt}/${retries} विफल (${url}):`, error.message);
+      console.warn(`Attempt ${attempt}/${retries} failed (${url}):`, error.message);
 
       if (attempt === retries) {
-        throw new Error("API सर्वर अभी व्यस्त है, कृपया थोड़ी देर बाद पुनः प्रयास करें।");
+        throw new Error("API server is currently busy, please try again shortly.");
       }
       await new Promise((res) => setTimeout(res, delay * attempt));
     }
   }
 }
 
-/**
- * LocalStorage से कैश डेटा पढ़ने और सेव करने के लिए हेल्पर फ़ंक्शन्स
- */
 function getCachedData(key) {
   try {
     const raw = localStorage.getItem(key);
@@ -86,9 +77,6 @@ function setCachedData(key, data) {
   }
 }
 
-/**
- * मुख्य फ़ंक्शन: पहले तेज़ Latest NAV लोड करें, फिर चार्ट के लिए Full History लोड करें
- */
 async function loadMutualFundData(schemeCode, onLatestReady, onHistoryReady, onError) {
   const latestCacheKey = `mf_latest_${schemeCode}`;
   const historyCacheKey = `mf_history_${schemeCode}`;
@@ -138,7 +126,7 @@ async function initMutualFunds() {
         const parsed = JSON.parse(saved);
         if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
           mergeSchemeLists(parsed.data);
-          statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type The Fund Name.`;
+          statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
           statusEl.style.color = "#059669";
           return;
         }
@@ -149,7 +137,7 @@ async function initMutualFunds() {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 5000) {
         mergeSchemeLists(data);
-        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type The Fund Name`;
+        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
         statusEl.style.color = "#059669";
         try {
           localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data }));
@@ -160,7 +148,7 @@ async function initMutualFunds() {
       await new Promise(r => setTimeout(r, 1500));
     }
   }
-  statusEl.textContent = "✓ Live Search Ready! Type The Fund Name";
+  statusEl.textContent = "✓ Live Search Ready! Type the fund name.";
   statusEl.style.color = "#059669";
 }
 
@@ -241,7 +229,7 @@ if (searchInput && dropdown) {
         }
         renderSearchDropdown((apiMatches || []).slice(0, 60));
       } catch (err) {
-        dropdown.innerHTML = `<div class="search-item">⚠ Server thoda slow hai, 2 second baad try karein</div>`;
+        dropdown.innerHTML = `<div class="search-item">⚠ Server is slightly slow, please try again in 2 seconds</div>`;
       }
     }, 250);
   });
@@ -556,7 +544,6 @@ if (downloadBtn) {
     ctx.fillStyle = "#d4af37";
     ctx.fillRect(0, 105, 900, 5);
 
-    // वेबसाइट के हेडर या ./logo.png से लोगो लोड करें
     const loadLogo = () => new Promise((resolve) => {
       const domLogo = document.querySelector('img[src*="logo" i], .logo img, nav img, header img');
       if (domLogo && domLogo.complete && domLogo.naturalWidth > 0) {
@@ -591,7 +578,7 @@ if (downloadBtn) {
     ctx.fillText("VIJORA WEALTH", 122, 52);
     ctx.fillStyle = "#d4af37";
     ctx.font = "bold 14px sans-serif";
-    ctx.fillText("YOUR WEALTH. OUR VISION.  |  MUTUAL FUND FACT SHEET", 122, 80);
+    ctx.fillText("YOUR WEALTH, OUR COMMITMENT.  |  MUTUAL FUND FACT SHEET", 122, 80);
 
     ctx.fillStyle = "#0b192c";
     ctx.font = "bold 24px sans-serif";
@@ -638,20 +625,41 @@ if (waShareBtn) {
     const r1y = document.getElementById("ret-1y").textContent;
     const r3y = document.getElementById("ret-3y").textContent;
     const r5y = document.getElementById("ret-5y").textContent;
-    const text = encodeURIComponent(`*Vijora Wealth - Mutual Fund Report*\n\n📌 *${name}*\n💰 Latest NAV: ${nav}\n📈 1Y Return: ${r1y}\n📈 3Y CAGR: ${r3y}\n📈 5Y CAGR: ${r5y}\n\nApne investment ke liye sampark karein!`);
+    const text = encodeURIComponent(`*Vijora Wealth - Mutual Fund Report*\n\n📌 *${name}*\n💰 Latest NAV: ${nav}\n📈 1Y Return: ${r1y}\n📈 3Y CAGR: ${r3y}\n📈 5Y CAGR: ${r5y}\n\nContact us for your investments!`);
     window.open(`${WA_HOST}/${WHATSAPP_NUMBER}?text=${text}`, "_blank");
   });
 }
 
-// ==================== 6. NFO & MANUAL NCD DATA MANAGER ====================
+// ==================== 6. NFO (AUTO-UPDATE + FALLBACK) & MANUAL NCD DATA MANAGER ====================
 const activeNFOs = [
+  {
+    amc: "HDFC Mutual Fund",
+    name: "HDFC BSE Capital Markets ETF",
+    category: "Sectoral / Capital Markets ETF",
+    openDate: "24 Dec 2026",
+    closeDate: "04 Jan 2027",
+    allotmentDate: "11 Jan 2027",
+    minInvest: "₹500",
+    status: "● Live NFO"
+  },
   {
     amc: "Motilal Oswal Mutual Fund",
     name: "Motilal Oswal Nifty Energy Index Fund",
     category: "Thematic Index Fund",
     openDate: "22 Dec 2026",
     closeDate: "31 Dec 2026",
+    allotmentDate: "07 Jan 2027",
     minInvest: "₹500 (SIP/Lumpsum)",
+    status: "● Live NFO"
+  },
+  {
+    amc: "quant Mutual Fund",
+    name: "quant Money Market Fund",
+    category: "Debt - Money Market",
+    openDate: "16 Dec 2026",
+    closeDate: "30 Dec 2026",
+    allotmentDate: "06 Jan 2027",
+    minInvest: "₹5,000",
     status: "● Live NFO"
   },
   {
@@ -660,6 +668,7 @@ const activeNFOs = [
     category: "Sectoral / Defence",
     openDate: "14 Dec 2026",
     closeDate: "28 Dec 2026",
+    allotmentDate: "04 Jan 2027",
     minInvest: "₹1,000",
     status: "● Live NFO"
   },
@@ -669,7 +678,18 @@ const activeNFOs = [
     category: "Mid & Small Cap Index",
     openDate: "14 Dec 2026",
     closeDate: "28 Dec 2026",
+    allotmentDate: "04 Jan 2027",
     minInvest: "₹100",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Edelweiss Mutual Fund",
+    name: "Edelweiss BSE Midcap 150 Momentum 30 ETF",
+    category: "Smart Beta / Momentum ETF",
+    openDate: "14 Dec 2026",
+    closeDate: "28 Dec 2026",
+    allotmentDate: "04 Jan 2027",
+    minInvest: "₹5,000",
     status: "● Live NFO"
   },
   {
@@ -678,6 +698,17 @@ const activeNFOs = [
     category: "Thematic Equity",
     openDate: "08 Jan 2027",
     closeDate: "22 Jan 2027",
+    allotmentDate: "29 Jan 2027",
+    minInvest: "₹5,000",
+    status: "● Upcoming NFO"
+  },
+  {
+    amc: "Carnelian Mutual Fund",
+    name: "Carnelian Flexi Cap Fund",
+    category: "Equity - Flexi Cap",
+    openDate: "15 Jan 2027",
+    closeDate: "22 Jan 2027",
+    allotmentDate: "29 Jan 2027",
     minInvest: "₹5,000",
     status: "● Upcoming NFO"
   }
@@ -714,21 +745,62 @@ async function renderOpportunities() {
   const ncdGrid = document.getElementById("ncd-grid");
 
   if (nfoGrid) {
-    nfoGrid.innerHTML = activeNFOs.map(nfo => {
-      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like some information on investing in the *${nfo.name}* NFO.`);
+    let nfoSource = activeNFOs;
+    try {
+      const nfoRes = await fetch(`./nfos.json?t=${Date.now()}`);
+      if (nfoRes.ok) {
+        const nfoJson = await nfoRes.json();
+        const fetchedList = Array.isArray(nfoJson) ? nfoJson : (nfoJson.nfos || []);
+        if (fetchedList.length > 0) {
+          nfoSource = fetchedList;
+        }
+      }
+    } catch (e) {
+      console.warn("Using fallback activeNFOs:", e);
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const validNFOs = nfoSource
+      .map(nfo => {
+        const open = new Date(nfo.openDate);
+        const close = new Date(nfo.closeDate);
+        open.setHours(0, 0, 0, 0);
+        close.setHours(23, 59, 59, 999);
+
+        let dynamicStatus = nfo.status || "● Live NFO";
+        if (!isNaN(open) && !isNaN(close)) {
+          if (today < open) {
+            dynamicStatus = "● Upcoming NFO";
+          } else if (today.toDateString() === close.toDateString()) {
+            dynamicStatus = "● Closing Today";
+          } else if (today >= open && today <= close) {
+            dynamicStatus = "● Live NFO";
+          } else {
+            dynamicStatus = "CLOSED";
+          }
+        }
+        return { ...nfo, dynamicStatus };
+      })
+      .filter(nfo => nfo.dynamicStatus !== "CLOSED");
+
+    nfoGrid.innerHTML = validNFOs.map(nfo => {
+      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like details on investing in the *${nfo.name}* NFO.`);
       return `
         <div class="opp-card">
           <div>
             <div class="opp-top">
               <span class="opp-tag">${nfo.category}</span>
-              <span class="opp-status">${nfo.status}</span>
+              <span class="opp-status">${nfo.dynamicStatus}</span>
             </div>
             <h3 class="opp-title">${nfo.name}</h3>
             <div class="opp-metrics">
               <div class="metric-item"><span>NFO Period</span><strong>${nfo.openDate} - ${nfo.closeDate}</strong></div>
+              <div class="metric-item"><span>Allotment Date</span><strong>${nfo.allotmentDate || "—"}</strong></div>
               <div class="metric-item"><span>Min. Investment</span><strong>${nfo.minInvest}</strong></div>
               <div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>
-              <div class="metric-item"><span>Fund House</span><strong>${nfo.amc}</strong></div>
+              <div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>${nfo.amc}</strong></div>
             </div>
           </div>
           <a href="${WA_HOST}/${WHATSAPP_NUMBER}?text=${msg}" target="_blank" class="opp-cta">
@@ -742,12 +814,12 @@ async function renderOpportunities() {
   if (ncdGrid) {
     const manualNCDs = await fetchManualNCDs();
     if (manualNCDs.length === 0) {
-      ncdGrid.innerHTML = `<p style="color:#64748b; padding:12px;">There Are Currently No Active NCD Issues Listed.</p>`;
+      ncdGrid.innerHTML = `<p style="color:#64748b; padding:12px;">No active NCD issues are currently listed.</p>`;
       return;
     }
 
     ncdGrid.innerHTML = manualNCDs.map(ncd => {
-      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like some information on investing in the *${ncd.name}* (${ncd.coupon}) NCD.`);
+      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like details on investing in the *${ncd.name}* (${ncd.coupon}) NCD.`);
       return `
         <div class="opp-card">
           <div>
