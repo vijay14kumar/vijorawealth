@@ -85,7 +85,6 @@ async function loadMutualFundData(schemeCode, onLatestReady, onHistoryReady, onE
   }
 }
 
-
 const WHATSAPP_NUMBER = "919608888804";
 const MF_HOST = ["https:/", "api.mfapi.in", "mf"].join("/");
 const WA_HOST = ["https:/", "wa.me"].join("/");
@@ -504,10 +503,10 @@ function renderSvgGraph(range) {
   `;
 }
 
-// ==================== 5. INSTANT JPG DOWNLOAD & WHATSAPP SHARE ====================
+// ==================== 5. INSTANT JPG DOWNLOAD (WITH LOGO) & WHATSAPP SHARE ====================
 const downloadBtn = document.getElementById("download-jpg-btn");
 if (downloadBtn) {
-  downloadBtn.addEventListener("click", () => {
+  downloadBtn.addEventListener("click", async () => {
     const name = document.getElementById("scheme-name").textContent;
     const meta = document.getElementById("scheme-meta").textContent;
     const nav = document.getElementById("latest-nav").textContent;
@@ -529,12 +528,42 @@ if (downloadBtn) {
     ctx.fillStyle = "#d4af37";
     ctx.fillRect(0, 105, 900, 5);
 
+    // वेबसाइट के हेडर या ./logo.png से लोगो लोड करें
+    const loadLogo = () => new Promise((resolve) => {
+      const domLogo = document.querySelector('img[src*="logo" i], .logo img, nav img, header img');
+      if (domLogo && domLogo.complete && domLogo.naturalWidth > 0) {
+        resolve(domLogo);
+        return;
+      }
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = "./logo.png";
+    });
+
+    const logoImg = await loadLogo();
+
+    if (logoImg) {
+      ctx.drawImage(logoImg, 40, 18, 68, 68);
+    } else {
+      ctx.fillStyle = "#d4af37";
+      ctx.beginPath();
+      ctx.arc(74, 52, 32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0b192c";
+      ctx.font = "bold 24px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("VW", 74, 60);
+      ctx.textAlign = "left";
+    }
+
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 30px sans-serif";
-    ctx.fillText("VIJORA WEALTH", 40, 52);
+    ctx.fillText("VIJORA WEALTH", 122, 52);
     ctx.fillStyle = "#d4af37";
     ctx.font = "bold 14px sans-serif";
-    ctx.fillText("YOUR WEALTH. OUR VISION.  |  MUTUAL FUND FACT SHEET", 40, 80);
+    ctx.fillText("YOUR WEALTH. OUR VISION.  |  MUTUAL FUND FACT SHEET", 122, 80);
 
     ctx.fillStyle = "#0b192c";
     ctx.font = "bold 24px sans-serif";
@@ -626,7 +655,6 @@ const activeNFOs = [
   }
 ];
 
-// केवल आपकी ncds.json फ़ाइल से मैन्युअल बॉन्ड्स लोड करने वाला फ़ंक्शन
 async function fetchManualNCDs() {
   try {
     const res = await fetch(`./ncds.json?t=${Date.now()}`);
