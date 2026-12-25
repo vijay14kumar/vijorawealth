@@ -1,62 +1,61 @@
 import urllib.request
 import json
-import re
-from datetime import datetime
 
-def clean_name(name):
-    n = name.lower()
-    n = n.replace("sbi large cap fund", "sbi bluechip fund")
-    n = re.sub(r'-(regular|direct|growth|idcw|dividend|plan|option).*', '', n)
-    return re.sub(r'[^a-z0-9]', '', n)
+# AMFI Official Daily NAV URL (amfiindia.com aur amfiindia.com dono backup ke saath)
+URLS = [
+    "https://amfiindia.com",
+    "https://amfiindia.com"
+]
 
-aum_by_name = {}
-
-# 1. Real AUM Dataset URL (Built safely)
-meta_url = "".join([
-    "https://", "raw.", "githubusercontent.", "com/",
-    "captn3m0/india-mutual-fund-data/master/funds.json"
-])
-
-try:
-    req_meta = urllib.request.Request(meta_url, headers={'User-Agent': 'Mozilla/5.0'})
-    with urllib.request.urlopen(req_meta, timeout=30) as res:
-        meta_data = json.loads(res.read().decode('utf-8', errors='ignore'))
-        if isinstance(meta_data, list):
-            for item in meta_data:
-                aum = item.get("aum")
-                if aum and str(aum).replace('.', '', 1).isdigit() and float(aum) > 0:
-                    info = f"₹{int(float(aum)):,} Cr"
-                    if item.get("name"):
-                        aum_by_name[clean_name(item["name"])] = info
-except Exception as e:
-    print("Meta fetch warning:", e)
-
-# 2. All Mutual Fund Schemes List URL (Built safely: api.mfapi.in/mf)
-list_url = "".join(["https://", "api.", "mfapi.", "in/", "mf"])
-req_list = urllib.request.Request(list_url, headers={'User-Agent': 'Mozilla/5.0'})
-
-with urllib.request.urlopen(req_list, timeout=45) as response:
-    raw_list = json.loads(response.read().decode('utf-8', errors='ignore'))
-
-today_str = datetime.now().strftime("%d-%b-%Y")
-schemes = []
-
-for item in raw_list:
-    code = str(item.get("schemeCode", "")).strip()
-    name = str(item.get("schemeName", "")).strip()
-    if code and name:
-        aum_text = aum_by_name.get(clean_name(name)) or "As per Factsheet"
-        schemes.append({
-            "c": code,
-            "n": name,
-            "v": "",
-            "d": today_str,
-            "a": aum_text
+lines = []
+for url in URLS:
+    try:
+        req = urllib.request.Request(url, headers={
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         })
+        with urllib.request.urlopen(req, timeout=30) as response:
+            lines = response.read().decode('utf-8', errors='ignore').splitlines()
+            if len(lines) > 1000:
+                print(f"Successfully fetched from {url}")
+                break
+    except Exception as e:
+        print(f"Failed {url}: {e}")
 
-if len(schemes) > 1000:
+schemes = []
+current_amc = "AMFI Verified"
+current_category = "Mutual Fund"
+
+for line in lines:
+    line = line.strip()
+    if not line:
+        continue
+    if ';' not in line:
+        if '(' in line and ')' in line:
+            current_category = line
+        else:
+            current_amc = line
+        continue
+
+    parts = line.split(';')
+    if len(parts) >= 6 and parts[0].strip().isdigit():
+        code = parts[0].strip()
+        name = parts[3].strip()
+        nav = parts[4].strip()
+        date = parts[5].strip()
+
+        if nav.lower() != 'n.a.' and nav != '':
+            schemes.append({
+                "c": code,
+                "n": name,
+                "v": nav,
+                "d": date,
+                "amc": current_amc,
+                "cat": current_category
+            })
+
+if len(schemes) > 5000:
     with open("nav_data.json", "w", encoding="utf-8") as f:
         json.dump(schemes, f, separators=(',', ':'))
-    print(f"Successfully saved {len(schemes)} schemes with AUM!")
+    print(f"Saved {len(schemes)} schemes with live NAV!")
 else:
-    raise RuntimeError(f"Fetched too few schemes ({len(schemes)}).")
+    raise RuntimeError("Fetched schemes count too low, aborting overwrite.")
