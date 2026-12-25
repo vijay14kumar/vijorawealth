@@ -723,16 +723,18 @@ async function fetchManualNCDs() {
     const customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
 
     return customList.map(item => ({
-      issuer: item.issuer || item.name || "Corporate Issuer",
-      name: item.name || item.issuer || "Secured NCD Issue",
+      issuer: item.issuer || item.company || item.name || "Corporate Issuer",
+      name: item.issuer || item.company || item.name || "Secured NCD Issue",
       rating: item.rating || "Rated NCD",
-      coupon: item.coupon || item.yield || "—",
-      tenure: item.tenure || "—",
-      minInvest: item.minInvest || item.min_investment || "₹10,000",
-      security: item.security || item.type || "Secured NCD",
+      coupon: item.coupon || item.coupon_rate || item.yield || "—",
+      maturityDate: item.maturity_date || item.maturityDate || "—",
+      security: item.security || item.type || "Secured",
+      payout: item.payout || "Monthly",
+      faceValue: item.face_value || item.faceValue || "₹1,000",
+      minInvest: item.min_investment || item.minInvest || "₹10,000",
       status: item.status
         ? (item.status.startsWith("●") ? item.status : `● ${item.status}`)
-        : "● Active / Bond Desk"
+        : "● Active"
     }));
   } catch (err) {
     console.warn("ncds.json load error:", err);
@@ -819,7 +821,9 @@ async function renderOpportunities() {
     }
 
     ncdGrid.innerHTML = manualNCDs.map(ncd => {
-      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like details on investing in the *${ncd.name}* (${ncd.coupon}) NCD.`);
+      const msg = encodeURIComponent(
+        `Hello Vijora Wealth, I would like details on investing in the *${ncd.name}* NCD (Coupon: ${ncd.coupon}, Maturity: ${ncd.maturityDate}, Min. Investment: ${ncd.minInvest}).`
+      );
       return `
         <div class="opp-card">
           <div>
@@ -829,10 +833,12 @@ async function renderOpportunities() {
             </div>
             <h3 class="opp-title">${ncd.name}</h3>
             <div class="opp-metrics">
-              <div class="metric-item"><span>Effective Yield</span><strong style="color:#059669;">${ncd.coupon}</strong></div>
-              <div class="metric-item"><span>Tenure Options</span><strong>${ncd.tenure}</strong></div>
+              <div class="metric-item"><span>Coupon Rate</span><strong style="color:#059669;">${ncd.coupon}</strong></div>
+              <div class="metric-item"><span>Maturity Date</span><strong>${ncd.maturityDate}</strong></div>
+              <div class="metric-item"><span>Security</span><strong>${ncd.security}</strong></div>
+              <div class="metric-item"><span>Payout</span><strong>${ncd.payout}</strong></div>
+              <div class="metric-item"><span>Face Value</span><strong>${ncd.faceValue}</strong></div>
               <div class="metric-item"><span>Min. Investment</span><strong>${ncd.minInvest}</strong></div>
-              <div class="metric-item"><span>Security Type</span><strong>${ncd.security}</strong></div>
             </div>
           </div>
           <a href="${WA_HOST}/${WHATSAPP_NUMBER}?text=${msg}" target="_blank" class="opp-cta">
