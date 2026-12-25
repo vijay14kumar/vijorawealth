@@ -110,28 +110,38 @@ let localNavMap = {};
 let schemeCache = {};
 let currentNavHistory = [];
 
-// ==================== 1. INITIALIZE SEARCH (NO DEFAULT SCHEME LOAD) ====================
+// ==================== 1. INITIALIZE SEARCH (LOCAL JSON FIRST + API MERGE) ====================
 async function initMutualFunds() {
   const statusEl = document.getElementById("search-status");
   if (!statusEl) return;
   statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
   statusEl.style.color = "#d97706";
 
-  loadLocalBackupJson();
+  // Step 1: Load GitHub nav_data.json first with await
+  await loadLocalBackupJson();
 
-  for (let i = 1; i <= 3; i++) {
-    try {
-      const saved = localStorage.getItem("vw_master_schemes_v5");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
-          mergeSchemeLists(parsed.data);
-          statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
-          statusEl.style.color = "#059669";
-          return;
-        }
+  if (allSchemes.length > 0) {
+    statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
+    statusEl.style.color = "#059669";
+  }
+
+  // Step 2: Check LocalStorage cache
+  try {
+    const saved = localStorage.getItem("vw_master_schemes_v5");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
+        mergeSchemeLists(parsed.data);
+        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
+        statusEl.style.color = "#059669";
+        return;
       }
+    }
+  } catch (e) {}
 
+  // Step 3: Try merging fresh list from MFAPI if available
+  for (let i = 1; i <= 2; i++) {
+    try {
       const res = await fetch(MF_HOST);
       if (!res.ok) throw new Error("Fetch failed");
       const data = await res.json();
@@ -145,10 +155,16 @@ async function initMutualFunds() {
         return;
       }
     } catch (e) {
-      await new Promise(r => setTimeout(r, 1500));
+      await new Promise(r => setTimeout(r, 1000));
     }
   }
-  statusEl.textContent = "✓ Live Search Ready! Type the fund name.";
+
+  // Step 4: Ensure scheme count stays visible even if MFAPI fails
+  if (allSchemes.length > 0) {
+    statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
+  } else {
+    statusEl.textContent = "✓ Live Search Ready! Type the fund name.";
+  }
   statusEl.style.color = "#059669";
 }
 
@@ -159,13 +175,18 @@ async function loadLocalBackupJson() {
     const json = await res.json();
     if (!json) return;
 
+    const existingCodes = new Set(allSchemes.map(s => String(s.schemeCode)));
+
     if (Array.isArray(json)) {
       json.forEach(item => {
         const code = String(item.schemeCode || item.code || item.scheme_code || "");
         const name = item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
         if (code) {
           localNavMap[code] = item;
-          if (name) allSchemes.push({ schemeCode: code, schemeName: name });
+          if (name && !existingCodes.has(code)) {
+            existingCodes.add(code);
+            allSchemes.push({ schemeCode: code, schemeName: name });
+          }
         }
       });
     } else if (typeof json === "object") {
@@ -175,16 +196,23 @@ async function loadLocalBackupJson() {
         const code = String(val.schemeCode || val.code || k);
         const name = val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name);
         localNavMap[code] = val;
-        if (name) allSchemes.push({ schemeCode: code, schemeName: name });
+        if (name && !existingCodes.has(code)) {
+          existingCodes.add(code);
+          allSchemes.push({ schemeCode: code, schemeName: name });
+        }
       });
     }
-  } catch (e) {}
+  } catch (e) {
+    console.warn("Local nav_data.json load error:", e);
+  }
 }
 
 function mergeSchemeLists(apiList) {
   const existingCodes = new Set(allSchemes.map(s => String(s.schemeCode)));
   for (const item of apiList) {
-    if (!existingCodes.has(String(item.schemeCode))) {
+    const code = String(item.schemeCode);
+    if (!existingCodes.has(code)) {
+      existingCodes.add(code);
       allSchemes.push(item);
     }
   }
