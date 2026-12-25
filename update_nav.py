@@ -1,7 +1,6 @@
 import urllib.request
 import json
 
-# AMFI Official Daily NAV URL (amfiindia.com aur amfiindia.com dono backup ke saath)
 URLS = [
     "https://amfiindia.com",
     "https://amfiindia.com"
