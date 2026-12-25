@@ -1,20 +1,24 @@
 [
   {
     "issuer": "Orange Retail Finance India Pvt Ltd",
-    "coupon": "11.75%",
-    "tenure": "24 Months",
     "rating": "ICRA BBB",
+    "coupon": "11.75%",
+    "maturity_date": "25 Dec 2028",
+    "security": "Secured",
+    "payout": "Monthly",
+    "face_value": "₹1,000",
     "min_investment": "₹10,000",
-    "type": "Private Placement",
     "status": "Active"
   },
   {
     "issuer": "Akara Capital Advisors Pvt Ltd",
-    "coupon": "12.00%",
-    "tenure": "18 Months",
     "rating": "ICRA BBB",
+    "coupon": "12.00%",
+    "maturity_date": "25 Jun 2028",
+    "security": "Secured",
+    "payout": "Monthly",
+    "face_value": "₹1,000",
     "min_investment": "₹10,000",
-    "type": "Private Placement",
     "status": "Active"
   }
 ]
