@@ -110,7 +110,7 @@ let localNavMap = {};
 let schemeCache = {};
 let currentNavHistory = [];
 
-// ==================== 1. INITIALIZE SEARCH (AUTO-DETECT STATUS + LOCAL JSON) ====================
+// ==================== 1. INITIALIZE SEARCH (SUPPORTS SHORT KEYS c, n, v, d, a) ====================
 async function initMutualFunds() {
   const statusEl =
     document.getElementById("search-status") ||
@@ -192,8 +192,8 @@ async function loadLocalBackupJson() {
 
     if (Array.isArray(json)) {
       json.forEach(item => {
-        const code = String(item.schemeCode || item.code || item.scheme_code || "");
-        const name = item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
+        const code = String(item.c || item.schemeCode || item.code || item.scheme_code || "");
+        const name = item.n || item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
         if (code) {
           localNavMap[code] = item;
           if (name && !existingCodes.has(code)) {
@@ -206,8 +206,8 @@ async function loadLocalBackupJson() {
       const source = json.schemes || json.data || json;
       Object.keys(source).forEach(k => {
         const val = source[k];
-        const code = String(val.schemeCode || val.code || k);
-        const name = val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name);
+        const code = String(val.c || val.schemeCode || val.code || k);
+        const name = val.n || val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name);
         localNavMap[code] = val;
         if (name && !existingCodes.has(code)) {
           existingCodes.add(code);
@@ -223,10 +223,11 @@ async function loadLocalBackupJson() {
 function mergeSchemeLists(apiList) {
   const existingCodes = new Set(allSchemes.map(s => String(s.schemeCode)));
   for (const item of apiList) {
-    const code = String(item.schemeCode);
-    if (!existingCodes.has(code)) {
+    const code = String(item.c || item.schemeCode);
+    const name = item.n || item.schemeName;
+    if (!existingCodes.has(code) && name) {
       existingCodes.add(code);
-      allSchemes.push(item);
+      allSchemes.push({ schemeCode: code, schemeName: name });
     }
   }
 }
@@ -331,8 +332,8 @@ async function loadSchemeDetails(code) {
   const fallbackTimer = setTimeout(() => {
     if (localNavMap[code]) {
       const item = localNavMap[code];
-      const navVal = parseFloat(item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
-      const navDate = item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
+      const navVal = parseFloat(item.v || item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
+      const navDate = item.d || item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
       const sCat = item.category || item.scheme_category || (item.meta && item.meta.scheme_category) || "Mutual Fund";
       const sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
 
@@ -376,7 +377,7 @@ async function loadSchemeDetails(code) {
 
 function applySchemeData(json) {
   const meta = json.meta || {};
-  document.getElementById("scheme-name").textContent = meta.scheme_name || json.schemeName || "Mutual Fund Scheme";
+  document.getElementById("scheme-name").textContent = meta.scheme_name || json.schemeName || json.n || "Mutual Fund Scheme";
   document.getElementById("scheme-meta").textContent = `${meta.scheme_category || "Mutual Fund"} · ${meta.fund_house || "AMFI Verified"}`;
 
   currentNavHistory = json.data
