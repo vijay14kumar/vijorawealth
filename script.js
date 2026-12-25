@@ -110,19 +110,31 @@ let localNavMap = {};
 let schemeCache = {};
 let currentNavHistory = [];
 
-// ==================== 1. INITIALIZE SEARCH (LOCAL JSON FIRST + API MERGE) ====================
+// ==================== 1. INITIALIZE SEARCH (AUTO-DETECT STATUS + LOCAL JSON) ====================
 async function initMutualFunds() {
-  const statusEl = document.getElementById("search-status");
-  if (!statusEl) return;
-  statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
-  statusEl.style.color = "#d97706";
+  const statusEl =
+    document.getElementById("search-status") ||
+    Array.from(document.querySelectorAll("p, div, span")).find(
+      (el) =>
+        el.children.length === 0 &&
+        (el.textContent.includes("Search Ready") ||
+          el.textContent.includes("Loading All India"))
+    );
 
-  // Step 1: Load GitHub nav_data.json first with await
+  if (statusEl) {
+    statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
+    statusEl.style.color = "#d97706";
+  }
+
+  // Step 1: Load GitHub nav_data.json first
   await loadLocalBackupJson();
 
   if (allSchemes.length > 0) {
-    statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
-    statusEl.style.color = "#059669";
+    if (statusEl) {
+      statusEl.textContent = `✓ Live Search Ready! (${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
+      statusEl.style.color = "#059669";
+    }
+    return;
   }
 
   // Step 2: Check LocalStorage cache
@@ -132,14 +144,16 @@ async function initMutualFunds() {
       const parsed = JSON.parse(saved);
       if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
         mergeSchemeLists(parsed.data);
-        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
-        statusEl.style.color = "#059669";
+        if (statusEl) {
+          statusEl.textContent = `✓ Live Search Ready! (${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
+          statusEl.style.color = "#059669";
+        }
         return;
       }
     }
   } catch (e) {}
 
-  // Step 3: Try merging fresh list from MFAPI if available
+  // Step 3: Fallback MFAPI fetch if nav_data.json is unavailable
   for (let i = 1; i <= 2; i++) {
     try {
       const res = await fetch(MF_HOST);
@@ -147,25 +161,24 @@ async function initMutualFunds() {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 5000) {
         mergeSchemeLists(data);
-        statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
-        statusEl.style.color = "#059669";
+        if (statusEl) {
+          statusEl.textContent = `✓ Live Search Ready! (${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
+          statusEl.style.color = "#059669";
+        }
         try {
           localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data }));
         } catch (e) {}
         return;
       }
     } catch (e) {
-      await new Promise(r => setTimeout(r, 1000));
+      await new Promise((r) => setTimeout(r, 1000));
     }
   }
 
-  // Step 4: Ensure scheme count stays visible even if MFAPI fails
-  if (allSchemes.length > 0) {
-    statusEl.textContent = `✓ All ${allSchemes.length.toLocaleString()} Schemes Ready! Type the fund name.`;
-  } else {
+  if (statusEl) {
     statusEl.textContent = "✓ Live Search Ready! Type the fund name.";
+    statusEl.style.color = "#059669";
   }
-  statusEl.style.color = "#059669";
 }
 
 async function loadLocalBackupJson() {
