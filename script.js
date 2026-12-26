@@ -43,7 +43,7 @@ async function initMutualFunds() {
 
   if (allSchemes.length > 0) {
     if (statusEl) {
-      statusEl.textContent = `✓ Live Search Ready! (${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
+      statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
       statusEl.style.color = "#059669";
     }
     return;
@@ -56,7 +56,7 @@ async function initMutualFunds() {
       if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
         mergeSchemeLists(parsed.data);
         if (statusEl) {
-          statusEl.textContent = `✓ Live Search Ready! (${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
+          statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
           statusEl.style.color = "#059669";
         }
         return;
@@ -72,11 +72,11 @@ async function initMutualFunds() {
       if (Array.isArray(data) && data.length > 5000) {
         mergeSchemeLists(data);
         if (statusEl) {
-          statusEl.textContent = `✓ Live Search Ready! (${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
+          statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
           statusEl.style.color = "#059669";
         }
         try {
-          localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data }));
+          localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data: data }));
         } catch (e) {}
         return;
       }
@@ -167,21 +167,21 @@ if (searchInput && dropdown) {
       return;
     }
 
-    dropdown.innerHTML = `<div class="search-item">🔍 Searching "${query}"...</div>`;
+    dropdown.innerHTML = '<div class="search-item">🔍 Searching "' + query + '"...</div>';
     dropdown.style.display = "block";
 
     searchTimeout = setTimeout(async () => {
       try {
-        const res = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(query)}`);
+        const res = await fetch(MF_HOST + "/search?q=" + encodeURIComponent(query));
         let apiMatches = await res.json();
         if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
-          const res2 = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(words[0])}`);
+          const res2 = await fetch(MF_HOST + "/search?q=" + encodeURIComponent(words[0]));
           const broad = await res2.json();
           apiMatches = broad.filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)));
         }
         renderSearchDropdown((apiMatches || []).slice(0, 60));
       } catch (err) {
-        dropdown.innerHTML = `<div class="search-item">⚠ Server is slightly slow, please try again in 2 seconds</div>`;
+        dropdown.innerHTML = '<div class="search-item">⚠ Server is slightly slow, please try again in 2 seconds</div>';
       }
     }, 250);
   });
@@ -190,10 +190,10 @@ if (searchInput && dropdown) {
 function renderSearchDropdown(list) {
   if (!dropdown) return;
   if (!list || list.length === 0) {
-    dropdown.innerHTML = `<div class="search-item">No scheme found — please check the spelling</div>`;
+    dropdown.innerHTML = '<div class="search-item">No scheme found — please check the spelling</div>';
   } else {
     dropdown.innerHTML = list
-      .map(m => `<div class="search-item" onclick="selectScheme('${m.schemeCode}')">${m.schemeName}</div>`)
+      .map(m => '<div class="search-item" onclick="selectScheme(\'' + m.schemeCode + '\')">' + m.schemeName + '</div>')
       .join("");
   }
   dropdown.style.display = "block";
@@ -244,9 +244,9 @@ async function loadSchemeDetails(code) {
       const sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
 
       if (!isNaN(navVal)) {
-        document.getElementById("scheme-meta").textContent = `${sCat} · ${sAmc}`;
-        document.getElementById("latest-nav").textContent = `₹${navVal.toFixed(4)}`;
-        document.getElementById("nav-date").textContent = `As on ${navDate}`;
+        document.getElementById("scheme-meta").textContent = sCat + " · " + sAmc;
+        document.getElementById("latest-nav").textContent = "₹" + navVal.toFixed(4);
+        document.getElementById("nav-date").textContent = "As on " + navDate;
       }
     }
   }, 3500);
@@ -255,7 +255,7 @@ async function loadSchemeDetails(code) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 25000);
-      const res = await fetch(`${MF_HOST}/${code}`, { signal: controller.signal });
+      const res = await fetch(MF_HOST + "/" + code, { signal: controller.signal });
       clearTimeout(timer);
 
       if (!res.ok) throw new Error("Server busy");
@@ -284,14 +284,14 @@ async function loadSchemeDetails(code) {
 function applySchemeData(json) {
   const meta = json.meta || {};
   document.getElementById("scheme-name").textContent = meta.scheme_name || json.schemeName || json.n || "Mutual Fund Scheme";
-  document.getElementById("scheme-meta").textContent = `${meta.scheme_category || "Mutual Fund"} · ${meta.fund_house || "AMFI Verified"}`;
+  document.getElementById("scheme-meta").textContent = (meta.scheme_category || "Mutual Fund") + " · " + (meta.fund_house || "AMFI Verified");
 
   currentNavHistory = json.data
     .map(d => {
-      const [dd, mm, yyyy] = d.date.split("-");
+      const parts = d.date.split("-");
       return {
         dateStr: d.date,
-        dateObj: new Date(`${yyyy}-${mm}-${dd}`),
+        dateObj: new Date(parts[2] + "-" + parts[1] + "-" + parts[0]),
         nav: parseFloat(d.nav)
       };
     })
@@ -320,21 +320,21 @@ function getNavDaysAgo(days) {
 function formatPct(val) {
   if (val === null || isNaN(val)) return "—";
   const sign = val >= 0 ? "+" : "";
-  return `${sign}${val.toFixed(2)}%`;
+  return sign + val.toFixed(2) + "%";
 }
 
 function calculateMetrics() {
   const latest = currentNavHistory[currentNavHistory.length - 1];
   const first = currentNavHistory[0];
 
-  document.getElementById("latest-nav").textContent = `₹${latest.nav.toFixed(4)}`;
-  document.getElementById("nav-date").textContent = `As on ${latest.dateStr}`;
-  document.getElementById("inception-date").textContent = `Since ${first.dateStr}`;
+  document.getElementById("latest-nav").textContent = "₹" + latest.nav.toFixed(4);
+  document.getElementById("nav-date").textContent = "As on " + latest.dateStr;
+  document.getElementById("inception-date").textContent = "Since " + first.dateStr;
 
   const oneYearAgoTime = latest.dateObj.getTime() - 365 * 24 * 60 * 60 * 1000;
   const last1YData = currentNavHistory.filter(d => d.dateObj.getTime() >= oneYearAgoTime);
   const navs1Y = last1YData.map(d => d.nav);
-  document.getElementById("week-52-range").textContent = `₹${Math.min(...navs1Y).toFixed(2)} / ₹${Math.max(...navs1Y).toFixed(2)}`;
+  document.getElementById("week-52-range").textContent = "₹" + Math.min(...navs1Y).toFixed(2) + " / ₹" + Math.max(...navs1Y).toFixed(2);
 
   const calcAbs = (days) => {
     const old = getNavDaysAgo(days);
@@ -359,7 +359,7 @@ function calculateMetrics() {
     : ((latest.nav - first.nav) / first.nav) * 100;
 
   document.getElementById("top-1y-return").textContent = formatPct(r1y);
-  document.getElementById("return-max").textContent = `${formatPct(rMax)} ${totalYears >= 1 ? "CAGR" : ""}`;
+  document.getElementById("return-max").textContent = formatPct(rMax) + (totalYears >= 1 ? " CAGR" : "");
 
   document.getElementById("ret-1m").textContent = formatPct(r1m);
   document.getElementById("ret-3m").textContent = formatPct(r3m);
@@ -372,7 +372,7 @@ function calculateMetrics() {
     const el = document.getElementById(id);
     if (ret === null) { el.textContent = "—"; return; }
     const val = isCagr ? 100000 * Math.pow(1 + ret / 100, yrs) : 100000 * (1 + ret / 100);
-    el.textContent = `₹${Math.round(val).toLocaleString("en-IN")}`;
+    el.textContent = "₹" + Math.round(val).toLocaleString("en-IN");
   };
   setLump("lump-1y", r1y, false, 1);
   setLump("lump-3y", r3y, true, 3);
@@ -416,7 +416,8 @@ function renderSvgGraph(range) {
   const endItem = data[data.length - 1];
   const periodChange = ((endItem.nav - startItem.nav) / startItem.nav) * 100;
   const sign = periodChange >= 0 ? "+" : "";
-  labelEl.innerHTML = `${titleText} &nbsp;•&nbsp; <span style="color:${periodChange >= 0 ? '#059669' : '#dc2626'}">${sign}${periodChange.toFixed(2)}%</span>`;
+  const pctColor = periodChange >= 0 ? "#059669" : "#dc2626";
+  labelEl.innerHTML = titleText + ' &nbsp;•&nbsp; <span style="color:' + pctColor + '">' + sign + periodChange.toFixed(2) + '%</span>';
 
   const W = 900, H = 250;
   const padL = 58, padR = 18, padT = 18, padB = 32;
@@ -431,42 +432,602 @@ function renderSvgGraph(range) {
   const points = data.map((d, i) => {
     const x = padL + (i / (data.length - 1)) * chartW;
     const y = padT + chartH - ((d.nav - minNav) / span) * chartH;
-    return { x, y, nav: d.nav, date: d.dateStr };
+    return { x: x, y: y, nav: d.nav, date: d.dateStr };
   });
 
-  const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  const areaPath = `${linePath} L${points[points.length - 1].x.toFixed(1)},${padT + chartH} L${points[0].x.toFixed(1)},${padT + chartH} Z`;
+  const linePath = points.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+  const areaPath = linePath + " L" + points[points.length - 1].x.toFixed(1) + "," + (padT + chartH) + " L" + points[0].x.toFixed(1) + "," + (padT + chartH) + " Z";
 
   const midNav = (minNav + maxNav) / 2;
   const midIdx = Math.floor(data.length / 2);
 
-  container.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%; height:100%; display:block; overflow:visible;">
-      <defs>
-        <linearGradient id="vwGoldGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#d4af37" stop-opacity="0.38"/>
-          <stop offset="100%" stop-color="#0a192f" stop-opacity="0.02"/>
-        </linearGradient>
-      </defs>
-      <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="4"/>
-      <line x1="${padL}" y1="${padT + chartH / 2}" x2="${W - padR}" y2="${padT + chartH / 2}" stroke="#e2e8f0" stroke-dasharray="4"/>
-      <line x1="${padL}" y1="${padT + chartH}" x2="${W - padR}" y2="${padT + chartH}" stroke="#cbd5e1"/>
-
-      <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" font-size="11" fill="#64748b">₹${maxNav.toFixed(1)}</text>
-      <text x="${padL - 8}" y="${padT + chartH / 2 + 4}" text-anchor="end" font-size="11" fill="#64748b">₹${midNav.toFixed(1)}</text>
-      <text x="${padL - 8}" y="${padT + chartH}" text-anchor="end" font-size="11" fill="#64748b">₹${minNav.toFixed(1)}</text>
-
-      <text x="${padL}" y="${H - 8}" text-anchor="start" font-size="11" fill="#64748b">${startItem.dateStr}</text>
-      <text x="${padL + chartW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#64748b">${data[midIdx].dateStr}</text>
-      <text x="${W - padR}" y="${H - 8}" text-anchor="end" font-size="11" fill="#64748b">${endItem.dateStr}</text>
-
-      <path d="${areaPath}" fill="url(#vwGoldGrad)"/>
-      <path d="${linePath}" fill="none" stroke="#0a192f" stroke-width="2.6" stroke-linejoin="round"/>
-      <circle cx="${points[points.length - 1].x}" cy="${points[points.length - 1].y}" r="4.5" fill="#d4af37" stroke="#0a192f" stroke-width="2"/>
-    </svg>
-  `;
+  container.innerHTML =
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%; height:100%; display:block; overflow:visible;">' +
+      '<defs>' +
+        '<linearGradient id="vwGoldGrad" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="#d4af37" stop-opacity="0.38"/>' +
+          '<stop offset="100%" stop-color="#0a192f" stop-opacity="0.02"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      '<line x1="' + padL + '" y1="' + padT + '" x2="' + (W - padR) + '" y2="' + padT + '" stroke="#e2e8f0" stroke-dasharray="4"/>' +
+      '<line x1="' + padL + '" y1="' + (padT + chartH / 2) + '" x2="' + (W - padR) + '" y2="' + (padT + chartH / 2) + '" stroke="#e2e8f0" stroke-dasharray="4"/>' +
+      '<line x1="' + padL + '" y1="' + (padT + chartH) + '" x2="' + (W - padR) + '" y2="' + (padT + chartH) + '" stroke="#cbd5e1"/>' +
+      '<text x="' + (padL - 8) + '" y="' + (padT + 4) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + maxNav.toFixed(1) + '</text>' +
+      '<text x="' + (padL - 8) + '" y="' + (padT + chartH / 2 + 4) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + midNav.toFixed(1) + '</text>' +
+      '<text x="' + (padL - 8) + '" y="' + (padT + chartH) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + minNav.toFixed(1) + '</text>' +
+      '<text x="' + padL + '" y="' + (H - 8) + '" text-anchor="start" font-size="11" fill="#64748b">' + startItem.dateStr + '</text>' +
+      '<text x="' + (padL + chartW / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#64748b">' + data[midIdx].dateStr + '</text>' +
+      '<text x="' + (W - padR) + '" y="' + (H - 8) + '" text-anchor="end" font-size="11" fill="#64748b">' + endItem.dateStr + '</text>' +
+      '<path d="' + areaPath + '" fill="url(#vwGoldGrad)"/>' +
+      '<path d="' + linePath + '" fill="none" stroke="#0a192f" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<circle cx="' + points[points.length - 1].x + '" cy="' + points[points.length - 1].y + '" r="4.5" fill="#d4af37" stroke="#0a192f" stroke-width="2"/>' +
+    '</svg>';
 }
 
-// Helper: Draw Brand Shield Crest Logo directly onto any Canvas (Never fails CORS)
+// Helper: Draw Brand Shield Crest Logo directly onto any Canvas
 function drawBrandShieldOnCanvas(ctx, x, y, size) {
-  const s = size / 8
+  const s = size / 88;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+
+  ctx.beginPath();
+  ctx.moveTo(12, 14);
+  ctx.quadraticCurveTo(44, 6, 76, 14);
+  ctx.lineTo(76, 46);
+  ctx.bezierCurveTo(76, 66, 60, 79, 44, 87);
+  ctx.bezierCurveTo(28, 79, 12, 66, 12, 46);
+  ctx.closePath();
+  ctx.fillStyle = "#0A192F";
+  ctx.fill();
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = "#D4AF37";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(22, 31);
+  ctx.lineTo(34, 62);
+  ctx.lineTo(44, 35);
+  ctx.lineTo(54, 62);
+  ctx.lineTo(66, 31);
+  ctx.lineWidth = 4.6;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#D4AF37";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(29, 31);
+  ctx.lineTo(39, 55);
+  ctx.lineTo(44, 42);
+  ctx.lineTo(49, 55);
+  ctx.lineTo(59, 31);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// ==================== 5. SINGLE MF FACT SHEET JPG DOWNLOAD & WHATSAPP SHARE ====================
+const downloadBtn = document.getElementById("download-jpg-btn");
+if (downloadBtn) {
+  downloadBtn.addEventListener("click", () => {
+    const name = document.getElementById("scheme-name").textContent;
+    const meta = document.getElementById("scheme-meta").textContent;
+    const nav = document.getElementById("latest-nav").textContent;
+    const navDate = document.getElementById("nav-date").textContent;
+    const r1y = document.getElementById("ret-1y").textContent;
+    const r3y = document.getElementById("ret-3y").textContent;
+    const r5y = document.getElementById("ret-5y").textContent;
+    const rMax = document.getElementById("return-max").textContent;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 540;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#f4f7fb";
+    ctx.fillRect(0, 0, 900, 540);
+    ctx.fillStyle = "#0a192f";
+    ctx.fillRect(0, 0, 900, 108);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(0, 108, 900, 5);
+
+    drawBrandShieldOnCanvas(ctx, 36, 16, 74);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 30px Georgia, serif";
+    ctx.fillText("VIJORA WEALTH", 124, 52);
+    ctx.fillStyle = "#d4af37";
+    ctx.font = "bold 13px sans-serif";
+    ctx.fillText("YOUR WEALTH, OUR COMMITMENT  |  MUTUAL FUND FACT SHEET", 124, 80);
+
+    ctx.fillStyle = "#0a192f";
+    ctx.font = "bold 23px sans-serif";
+    ctx.fillText(name.slice(0, 58), 40, 156);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "15px sans-serif";
+    ctx.fillText(meta, 40, 182);
+
+    const drawBox = (x, y, w, h, title, val) => {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = "#64748b";
+      ctx.font = "14px sans-serif";
+      ctx.fillText(title, x + 18, y + 32);
+      ctx.fillStyle = "#059669";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(val, x + 18, y + 70);
+    };
+
+    drawBox(40, 212, 260, 100, "Latest NAV (" + navDate + ")", nav);
+    drawBox(320, 212, 260, 100, "1 Year Return", r1y);
+    drawBox(600, 212, 260, 100, "Since Inception", rMax);
+    drawBox(40, 330, 400, 95, "3 Years CAGR Return", r3y);
+    drawBox(460, 330, 400, 95, "5 Years CAGR Return", r5y);
+
+    ctx.fillStyle = "#0a192f";
+    ctx.fillRect(0, 465, 900, 75);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 14px sans-serif";
+    ctx.fillText("Vijora Wealth (" + ARN_NUMBER + ")  |  📞 +91 96088 88804  |  ✉ " + CONTACT_EMAIL, 40, 496);
+    ctx.fillStyle = "#d4af37";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("Mutual Fund investments are subject to market risks. Read all scheme related documents carefully.", 40, 520);
+
+    const link = document.createElement("a");
+    link.download = name.replace(/[^a-z0-9]/gi, "_") + "_VijoraWealth.jpg";
+    link.href = canvas.toDataURL("image/jpeg", 0.95);
+    link.click();
+  });
+}
+
+const waShareBtn = document.getElementById("whatsapp-share-btn");
+if (waShareBtn) {
+  waShareBtn.addEventListener("click", () => {
+    const name = document.getElementById("scheme-name").textContent;
+    const nav = document.getElementById("latest-nav").textContent;
+    const r1y = document.getElementById("ret-1y").textContent;
+    const r3y = document.getElementById("ret-3y").textContent;
+    const r5y = document.getElementById("ret-5y").textContent;
+    const text = encodeURIComponent(
+      "*Vijora Wealth (" + ARN_NUMBER + ") - Mutual Fund Report*\n\n" +
+      "📌 *" + name + "*\n" +
+      "💰 Latest NAV: " + nav + "\n" +
+      "📈 1Y Return: " + r1y + "\n" +
+      "📈 3Y CAGR: " + r3y + "\n" +
+      "📈 5Y CAGR: " + r5y + "\n\n" +
+      "📞 Contact: +91 96088 88804"
+    );
+    window.open(WA_HOST + "/" + WHATSAPP_NUMBER + "?text=" + text, "_blank");
+  });
+}
+
+// ==================== 6. NFO (AUTO-UPDATE + ALL-IN-ONE JPG POSTER) & NCD ====================
+const activeNFOs = [
+  {
+    amc: "HDFC Mutual Fund",
+    name: "HDFC BSE Capital Markets ETF",
+    category: "Sectoral / Capital Markets ETF",
+    openDate: "24 Dec 2026",
+    closeDate: "04 Jan 2027",
+    allotmentDate: "11 Jan 2027",
+    minInvest: "₹500",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Motilal Oswal Mutual Fund",
+    name: "Motilal Oswal Nifty Energy Index Fund",
+    category: "Thematic Index Fund",
+    openDate: "22 Dec 2026",
+    closeDate: "31 Dec 2026",
+    allotmentDate: "07 Jan 2027",
+    minInvest: "₹500 (SIP/Lumpsum)",
+    status: "● Live NFO"
+  },
+  {
+    amc: "quant Mutual Fund",
+    name: "quant Money Market Fund",
+    category: "Debt - Money Market",
+    openDate: "16 Dec 2026",
+    closeDate: "30 Dec 2026",
+    allotmentDate: "06 Jan 2027",
+    minInvest: "₹5,000",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Bandhan Mutual Fund",
+    name: "Bandhan Nifty India Defence Index Fund",
+    category: "Sectoral / Defence",
+    openDate: "14 Dec 2026",
+    closeDate: "28 Dec 2026",
+    allotmentDate: "04 Jan 2027",
+    minInvest: "₹1,000",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Axis Mutual Fund",
+    name: "Axis Nifty MidSmallcap 400 Index Fund",
+    category: "Mid & Small Cap Index",
+    openDate: "14 Dec 2026",
+    closeDate: "28 Dec 2026",
+    allotmentDate: "04 Jan 2027",
+    minInvest: "₹100",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Edelweiss Mutual Fund",
+    name: "Edelweiss BSE Midcap 150 Momentum 30 ETF",
+    category: "Smart Beta / Momentum ETF",
+    openDate: "14 Dec 2026",
+    closeDate: "28 Dec 2026",
+    allotmentDate: "04 Jan 2027",
+    minInvest: "₹5,000",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Canara Robeco Mutual Fund",
+    name: "Canara Robeco Innovation Fund",
+    category: "Thematic Equity",
+    openDate: "08 Jan 2027",
+    closeDate: "22 Jan 2027",
+    allotmentDate: "29 Jan 2027",
+    minInvest: "₹5,000",
+    status: "● Upcoming NFO"
+  },
+  {
+    amc: "Carnelian Mutual Fund",
+    name: "Carnelian Flexi Cap Fund",
+    category: "Equity - Flexi Cap",
+    openDate: "15 Jan 2027",
+    closeDate: "22 Jan 2027",
+    allotmentDate: "29 Jan 2027",
+    minInvest: "₹5,000",
+    status: "● Upcoming NFO"
+  }
+];
+
+async function fetchManualNCDs() {
+  try {
+    const res = await fetch("./ncds.json?t=" + Date.now());
+    if (!res.ok) return [];
+
+    const json = await res.json();
+    const customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
+
+    return customList.map(item => ({
+      issuer: item.issuer || item.company || item.name || "Corporate Issuer",
+      name: item.issuer || item.company || item.name || "Secured NCD Issue",
+      rating: item.rating || "Rated NCD",
+      coupon: item.coupon || item.coupon_rate || item.yield || "—",
+      maturityDate: item.maturity_date || item.maturityDate || "—",
+      security: item.security || item.type || "Secured",
+      payout: item.payout || "Monthly",
+      faceValue: item.face_value || item.faceValue || "₹1,000",
+      minInvest: item.min_investment || item.minInvest || "₹10,000",
+      status: item.status
+        ? (item.status.startsWith("●") ? item.status : "● " + item.status)
+        : "● Active"
+    }));
+  } catch (err) {
+    console.warn("ncds.json load error:", err);
+    return [];
+  }
+}
+
+async function renderOpportunities() {
+  const nfoGrid = document.getElementById("nfo-grid");
+  const ncdGrid = document.getElementById("ncd-grid");
+
+  if (nfoGrid) {
+    let nfoSource = activeNFOs;
+    try {
+      const nfoRes = await fetch("./nfos.json?t=" + Date.now());
+      if (nfoRes.ok) {
+        const nfoJson = await nfoRes.json();
+        const fetchedList = Array.isArray(nfoJson) ? nfoJson : (nfoJson.nfos || []);
+        if (fetchedList.length > 0) {
+          nfoSource = fetchedList;
+        }
+      }
+    } catch (e) {
+      console.warn("Using fallback activeNFOs:", e);
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    displayedNFOList = nfoSource
+      .map(nfo => {
+        const open = new Date(nfo.openDate);
+        const close = new Date(nfo.closeDate);
+        open.setHours(0, 0, 0, 0);
+        close.setHours(23, 59, 59, 999);
+
+        let dynamicStatus = nfo.status || "● Live NFO";
+        if (!isNaN(open) && !isNaN(close)) {
+          if (today < open) {
+            dynamicStatus = "● Upcoming NFO";
+          } else if (today.toDateString() === close.toDateString()) {
+            dynamicStatus = "● Closing Today";
+          } else if (today >= open && today <= close) {
+            dynamicStatus = "● Live NFO";
+          } else {
+            dynamicStatus = "CLOSED";
+          }
+        }
+        return Object.assign({}, nfo, { dynamicStatus: dynamicStatus });
+      })
+      .filter(nfo => nfo.dynamicStatus !== "CLOSED");
+
+    const homeNfoCount = document.getElementById("home-nfo-count");
+    if (homeNfoCount) {
+      homeNfoCount.textContent = displayedNFOList.length + " Active & Upcoming NFOs";
+    }
+
+    nfoGrid.innerHTML = displayedNFOList.map(nfo => {
+      const msg = encodeURIComponent("Hello Vijora Wealth, I would like details on investing in the *" + nfo.name + "* NFO.");
+      return (
+        '<div class="opp-card">' +
+          '<div>' +
+            '<div class="opp-top">' +
+              '<span class="opp-tag">' + nfo.category + '</span>' +
+              '<span class="opp-status">' + nfo.dynamicStatus + '</span>' +
+            '</div>' +
+            '<h3 class="opp-title">' + nfo.name + '</h3>' +
+            '<div class="opp-metrics">' +
+              '<div class="metric-item"><span>NFO Period</span><strong>' + nfo.openDate + ' - ' + nfo.closeDate + '</strong></div>' +
+              '<div class="metric-item"><span>Allotment Date</span><strong>' + (nfo.allotmentDate || "—") + '</strong></div>' +
+              '<div class="metric-item"><span>Min. Investment</span><strong>' + nfo.minInvest + '</strong></div>' +
+              '<div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>' +
+              '<div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>' + nfo.amc + '</strong></div>' +
+            '</div>' +
+          '</div>' +
+          '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">' +
+            '📲 Apply / Details on WhatsApp' +
+          '</a>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  if (ncdGrid) {
+    const manualNCDs = await fetchManualNCDs();
+    if (manualNCDs.length === 0) {
+      ncdGrid.innerHTML = '<p style="color:#64748b; padding:12px;">No active NCD issues are currently listed.</p>';
+      return;
+    }
+
+    ncdGrid.innerHTML = manualNCDs.map(ncd => {
+      const msg = encodeURIComponent(
+        "Hello Vijora Wealth, I would like details on investing in the *" + ncd.name + "* NCD (Coupon: " + ncd.coupon + ", Maturity: " + ncd.maturityDate + ", Min. Investment: " + ncd.minInvest + ")."
+      );
+      return (
+        '<div class="opp-card">' +
+          '<div>' +
+            '<div class="opp-top">' +
+              '<span class="opp-tag">Rating: ' + ncd.rating + '</span>' +
+              '<span class="opp-status">' + ncd.status + '</span>' +
+            '</div>' +
+            '<h3 class="opp-title">' + ncd.name + '</h3>' +
+            '<div class="opp-metrics">' +
+              '<div class="metric-item"><span>Coupon Rate</span><strong style="color:#059669;">' + ncd.coupon + '</strong></div>' +
+              '<div class="metric-item"><span>Maturity Date</span><strong>' + ncd.maturityDate + '</strong></div>' +
+              '<div class="metric-item"><span>Security</span><strong>' + ncd.security + '</strong></div>' +
+              '<div class="metric-item"><span>Payout</span><strong>' + ncd.payout + '</strong></div>' +
+              '<div class="metric-item"><span>Face Value</span><strong>' + ncd.faceValue + '</strong></div>' +
+              '<div class="metric-item"><span>Min. Investment</span><strong>' + ncd.minInvest + '</strong></div>' +
+            '</div>' +
+          '</div>' +
+          '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">' +
+            '📲 Request NCD Form on WhatsApp' +
+          '</a>' +
+        '</div>'
+      );
+    }).join("");
+  }
+}
+
+// ==================== 7. ALL-IN-ONE LATEST NFO JPG POSTER DOWNLOAD ====================
+function downloadAllNfoPoster() {
+  const list = displayedNFOList.length > 0 ? displayedNFOList : activeNFOs;
+  const W = 1080;
+  const headerH = 190;
+  const rowH = 128;
+  const footerH = 135;
+  const H = headerH + (list.length * rowH) + footerH + 40;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f4f7fb";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = "#0a192f";
+  ctx.fillRect(0, 0, W, headerH);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, headerH, W, 6);
+
+  drawBrandShieldOnCanvas(ctx, 48, 28, 92);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 36px Georgia, serif";
+  ctx.fillText("VIJORA WEALTH", 156, 68);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("YOUR WEALTH, OUR COMMITMENT", 158, 96);
+
+  ctx.fillStyle = "rgba(212, 175, 55, 0.18)";
+  ctx.fillRect(156, 114, 520, 36);
+  ctx.strokeStyle = "#d4af37";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(156, 114, 520, 36);
+  ctx.fillStyle = "#f7e488";
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("LATEST NEW FUND OFFERS (NFO)  •  OFFER PRICE: ₹10/UNIT", 172, 138);
+
+  const todayStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "bold 14px sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("Updated: " + todayStr, W - 48, 56);
+  ctx.fillStyle = "#f7e488";
+  ctx.fillText(ARN_NUMBER, W - 48, 82);
+  ctx.textAlign = "left";
+
+  list.forEach((nfo, idx) => {
+    const y = headerH + 24 + (idx * rowH);
+    const cardW = W - 96;
+    const cardH = rowH - 16;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(48, y, cardW, cardH);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(48, y, cardW, cardH);
+
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(48, y, 7, cardH);
+
+    ctx.fillStyle = "#0a192f";
+    ctx.font = "bold 21px sans-serif";
+    ctx.fillText(nfo.name, 74, y + 36);
+
+    ctx.fillStyle = "#64748b";
+    ctx.font = "15px sans-serif";
+    ctx.fillText(nfo.amc + "  •  " + nfo.category, 74, y + 62);
+
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("📅 Open: " + nfo.openDate + "   |   Close: " + nfo.closeDate + "   |   Min: " + nfo.minInvest, 74, y + 90);
+
+    const statusText = (nfo.dynamicStatus || nfo.status || "Live NFO").replace("● ", "").toUpperCase();
+    const isClosing = statusText.includes("CLOSING");
+    const isUpcoming = statusText.includes("UPCOMING");
+
+    ctx.fillStyle = isClosing ? "#fef3c7" : (isUpcoming ? "#e0e7ff" : "#dcfce7");
+    ctx.fillRect(W - 235, y + 22, 165, 34);
+    ctx.fillStyle = isClosing ? "#92400e" : (isUpcoming ? "#1e40af" : "#166534");
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(statusText, W - 152, y + 44);
+    ctx.textAlign = "left";
+  });
+
+  const fy = H - footerH;
+  ctx.fillStyle = "#0a192f";
+  ctx.fillRect(0, fy, W, footerH);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, fy, W, 4);
+
+  ctx.fillStyle = "#f7e488";
+  ctx.font = "bold 19px sans-serif";
+  ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ")", 48, fy + 40);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("📞 Call / WhatsApp: +91 96088 88804    |    ✉ " + CONTACT_EMAIL + "    |    🌐 vijorawealth.com", 48, fy + 72);
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "13px sans-serif";
+  ctx.fillText("Disclaimer: Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully before investing.", 48, fy + 104);
+
+  const link = document.createElement("a");
+  link.download = "Vijora_Wealth_Latest_NFOs_" + new Date().toISOString().slice(0, 10) + ".jpg";
+  link.href = canvas.toDataURL("image/jpeg", 0.95);
+  link.click();
+}
+
+function shareAllNfoWhatsApp() {
+  const list = displayedNFOList.length > 0 ? displayedNFOList : activeNFOs;
+  const lines = list.map((n, i) => (i + 1) + ". *" + n.name + "* (" + n.openDate + " - " + n.closeDate + ")").join("\n");
+  const text = encodeURIComponent("*VIJORA WEALTH (" + ARN_NUMBER + ") — Latest Active NFOs*\n\n" + lines + "\n\n📞 Contact +91 96088 88804 to apply now!");
+  window.open(WA_HOST + "/" + WHATSAPP_NUMBER + "?text=" + text, "_blank");
+}
+
+// ==================== 8. SIP & LUMPSUM CALCULATOR ====================
+let calcMode = "sip";
+
+function setCalcMode(mode) {
+  calcMode = mode;
+  document.getElementById("mode-sip").classList.toggle("active", mode === "sip");
+  document.getElementById("mode-lumpsum").classList.toggle("active", mode === "lumpsum");
+
+  const label = document.getElementById("calc-amount-label");
+  const slider = document.getElementById("calc-amount");
+  if (mode === "sip") {
+    label.textContent = "Monthly SIP Amount";
+    slider.min = 500;
+    slider.max = 200000;
+    slider.step = 500;
+    slider.value = 10000;
+  } else {
+    label.textContent = "One-Time Lumpsum Amount";
+    slider.min = 5000;
+    slider.max = 5000000;
+    slider.step = 5000;
+    slider.value = 100000;
+  }
+  updateCalculator();
+}
+
+function updateCalculator() {
+  const amtEl = document.getElementById("calc-amount");
+  if (!amtEl) return;
+
+  const amount = parseFloat(amtEl.value);
+  const rate = parseFloat(document.getElementById("calc-rate").value);
+  const years = parseInt(document.getElementById("calc-years").value, 10);
+
+  document.getElementById("calc-amount-display").textContent = "₹" + amount.toLocaleString("en-IN");
+  document.getElementById("calc-rate-display").textContent = rate + "%";
+  document.getElementById("calc-years-display").textContent = years + " Years";
+
+  let invested = 0;
+  let totalValue = 0;
+
+  if (calcMode === "sip") {
+    const months = years * 12;
+    const monthlyRate = rate / 12 / 100;
+    invested = amount * months;
+    totalValue = amount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
+  } else {
+    invested = amount;
+    totalValue = amount * Math.pow(1 + rate / 100, years);
+  }
+
+  const gain = totalValue - invested;
+  document.getElementById("calc-invested").textContent = "₹" + Math.round(invested).toLocaleString("en-IN");
+  document.getElementById("calc-gain").textContent = "₹" + Math.round(gain).toLocaleString("en-IN");
+  document.getElementById("calc-total").textContent = "₹" + Math.round(totalValue).toLocaleString("en-IN");
+}
+
+function shareCalcOnWhatsApp() {
+  const amt = document.getElementById("calc-amount-display").textContent;
+  const rate = document.getElementById("calc-rate-display").textContent;
+  const yrs = document.getElementById("calc-years-display").textContent;
+  const inv = document.getElementById("calc-invested").textContent;
+  const tot = document.getElementById("calc-total").textContent;
+  const type = calcMode === "sip" ? "Monthly SIP" : "One-Time Lumpsum";
+
+  const text = encodeURIComponent(
+    "*Vijora Wealth (" + ARN_NUMBER + ") — Wealth Projection*\n\n" +
+    "💼 Plan: " + type + " of " + amt + "\n" +
+    "⏳ Duration: " + yrs + " @ " + rate + " p.a.\n" +
+    "💰 Total Invested: " + inv + "\n" +
+    "🚀 Estimated Future Value: *" + tot + "*\n\n" +
+    "📞 Contact: +91 96088 88804"
+  );
+  window.open(WA_HOST + "/" + WHATSAPP_NUMBER + "?text=" + text, "_blank");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  renderOpportunities();
+  initMutualFunds();
+  updateCalculator();
+});
