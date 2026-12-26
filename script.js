@@ -13,26 +13,7 @@ let displayedNCDList = [];
 
 function setElText(id, text) {
   const el = document.getElementById(id);
-  if (el) el.textContent = text;
-}
-
-function switchSection(tabName) {
-  const list = ["home", "mf", "nfo", "ncd", "calc"];
-  for (let i = 0; i < list.length; i++) {
-    const el = document.getElementById("section-" + list[i]);
-    const tab = document.getElementById("tab-" + list[i]);
-    if (el) el.style.display = "none";
-    if (tab) tab.classList.remove("active");
-  }
-  const activeSec = document.getElementById("section-" + tabName);
-  const activeTab = document.getElementById("tab-" + tabName);
-  if (activeSec) activeSec.style.display = "block";
-  if (activeTab) activeTab.classList.add("active");
-
-  if (tabName === "mf" && currentNavHistory.length === 0) {
-    loadSchemeDetails("151812");
-  }
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (el) { el.textContent = text; }
 }
 
 function triggerCanvasDownload(canvas, filename) {
@@ -48,24 +29,24 @@ function triggerCanvasDownload(canvas, filename) {
 
 function closeWaModal() {
   const modal = document.getElementById("wa-jpg-modal");
-  if (modal) modal.style.display = "none";
+  if (modal) { modal.style.display = "none"; }
 }
 
 async function handlePosterExport(canvas, filename, captionText, isShare) {
-  if (!canvas) return;
+  if (!canvas) { return; }
   if (!isShare) {
     triggerCanvasDownload(canvas, filename);
     return;
   }
-  canvas.toBlob(async (blob) => {
-    if (!blob) return;
+  canvas.toBlob(async function(blob) {
+    if (!blob) { return; }
     const file = new File([blob], filename, { type: "image/jpeg" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: "Vijora Wealth", text: captionText });
         return;
       } catch (err) {
-        if (err.name === "AbortError") return;
+        if (err.name === "AbortError") { return; }
       }
     }
     const dataUrl = triggerCanvasDownload(canvas, filename);
@@ -79,8 +60,8 @@ async function handlePosterExport(canvas, filename, captionText, isShare) {
       modal.style.display = "flex";
       if (copyBtn) {
         copyBtn.textContent = "📋 Copy Image (Ctrl+V)";
-        copyBtn.onclick = () => {
-          canvas.toBlob(async (pngBlob) => {
+        copyBtn.onclick = function() {
+          canvas.toBlob(async function(pngBlob) {
             try {
               await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
               copyBtn.textContent = "✅ Image Copied! Paste in WhatsApp";
@@ -113,7 +94,7 @@ async function initMutualFunds() {
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data) && data.length > 1000) {
-        const existingCodes = new Set(allSchemes.map(s => String(s.schemeCode)));
+        const existingCodes = new Set(allSchemes.map(function(s) { return String(s.schemeCode); }));
         for (let i = 0; i < data.length; i++) {
           const item = data[i];
           const code = String(item.c || item.schemeCode);
@@ -127,9 +108,11 @@ async function initMutualFunds() {
     }
   } catch (e) {}
   if (statusEl) {
-    statusEl.textContent = allSchemes.length > 0
-      ? "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name."
-      : "✓ Live Search Ready! Type the fund name.";
+    if (allSchemes.length > 0) {
+      statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
+    } else {
+      statusEl.textContent = "✓ Live Search Ready! Type the fund name.";
+    }
     statusEl.style.color = "#059669";
   }
 }
@@ -137,12 +120,12 @@ async function initMutualFunds() {
 async function loadLocalBackupJson() {
   try {
     const res = await fetch("./nav_data.json?v=" + new Date().toISOString().slice(0, 10));
-    if (!res.ok) return;
+    if (!res.ok) { return; }
     const json = await res.json();
-    if (!json) return;
-    const existingCodes = new Set(allSchemes.map(s => String(s.schemeCode)));
+    if (!json) { return; }
+    const existingCodes = new Set(allSchemes.map(function(s) { return String(s.schemeCode); }));
     if (Array.isArray(json)) {
-      json.forEach(item => {
+      json.forEach(function(item) {
         const code = String(item.c || item.schemeCode || item.code || item.scheme_code || "");
         const name = item.n || item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
         if (code) {
@@ -155,7 +138,7 @@ async function loadLocalBackupJson() {
       });
     } else if (typeof json === "object") {
       const source = json.schemes || json.data || json;
-      Object.keys(source).forEach(k => {
+      Object.keys(source).forEach(function(k) {
         const val = source[k];
         const code = String(val.c || val.schemeCode || val.code || k);
         const name = val.n || val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name);
@@ -174,7 +157,7 @@ const searchInput = document.getElementById("fund-search");
 const dropdown = document.getElementById("search-results");
 
 if (searchInput && dropdown) {
-  searchInput.addEventListener("input", () => {
+  searchInput.addEventListener("input", function() {
     clearTimeout(searchTimeout);
     const query = searchInput.value.trim();
     if (query.length < 2) {
@@ -183,13 +166,13 @@ if (searchInput && dropdown) {
     }
     const words = query.toLowerCase().split(/\s+/);
     if (allSchemes.length > 0) {
-      const matches = allSchemes.filter(s => words.every(w => s.schemeName.toLowerCase().includes(w))).slice(0, 60);
+      const matches = allSchemes.filter(function(s) { return words.every(function(w) { return s.schemeName.toLowerCase().includes(w); }); }).slice(0, 60);
       renderSearchDropdown(matches);
       return;
     }
     dropdown.innerHTML = '<div class="search-item">🔍 Searching "' + query + '"...</div>';
     dropdown.style.display = "block";
-    searchTimeout = setTimeout(async () => {
+    searchTimeout = setTimeout(async function() {
       try {
         const res = await fetch(MF_HOST + "/search?q=" + encodeURIComponent(query));
         const apiMatches = await res.json();
@@ -202,22 +185,22 @@ if (searchInput && dropdown) {
 }
 
 function renderSearchDropdown(list) {
-  if (!dropdown) return;
+  if (!dropdown) { return; }
   if (!list || list.length === 0) {
     dropdown.innerHTML = '<div class="search-item">No scheme found — please check spelling</div>';
   } else {
-    dropdown.innerHTML = list.map(m => '<div class="search-item" onclick="selectScheme(\'' + m.schemeCode + '\')">' + m.schemeName + '</div>').join("");
+    dropdown.innerHTML = list.map(function(m) { return '<div class="search-item" onclick="selectScheme(\'' + m.schemeCode + '\')">' + m.schemeName + '</div>'; }).join("");
   }
   dropdown.style.display = "block";
 }
 
-document.addEventListener("click", (e) => {
-  if (dropdown && !e.target.closest(".search-wrapper")) dropdown.style.display = "none";
+document.addEventListener("click", function(e) {
+  if (dropdown && !e.target.closest(".search-wrapper")) { dropdown.style.display = "none"; }
 });
 
 function selectScheme(code) {
-  if (dropdown) dropdown.style.display = "none";
-  if (searchInput) searchInput.value = "";
+  if (dropdown) { dropdown.style.display = "none"; }
+  if (searchInput) { searchInput.value = ""; }
   loadSchemeDetails(code);
 }
 
@@ -227,7 +210,7 @@ function selectQuickFund(code) {
 
 function resetMetricsUI() {
   const fields = ["latest-nav", "return-max", "week-52-range", "ret-1m", "ret-3m", "ret-6m", "ret-1y", "ret-3y", "ret-5y", "lump-1y", "lump-3y", "lump-5y"];
-  fields.forEach(id => setElText(id, "—"));
+  fields.forEach(function(id) { setElText(id, "—"); });
   setElText("nav-date", "Fetching historical NAV...");
   setElText("inception-date", "—");
   const changePill = document.getElementById("daily-change-pill");
@@ -244,13 +227,13 @@ function resetMetricsUI() {
 async function loadSchemeDetails(code) {
   code = String(code);
   const reportBox = document.getElementById("scheme-report-area");
-  if (reportBox) reportBox.style.display = "block";
+  if (reportBox) { reportBox.style.display = "block"; }
   if (schemeCache[code]) {
     applySchemeData(schemeCache[code]);
     return;
   }
   resetMetricsUI();
-  const matchedScheme = allSchemes.find(s => String(s.schemeCode) === code);
+  const matchedScheme = allSchemes.find(function(s) { return String(s.schemeCode) === code; });
   setElText("scheme-name", matchedScheme ? matchedScheme.schemeName : "Loading scheme data...");
   setElText("scheme-meta", "Scheme Code: " + code + " · Fetching AMFI history...");
   setElText("latest-nav", "Loading…");
@@ -273,14 +256,14 @@ async function loadSchemeDetails(code) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const res = await fetch(MF_HOST + "/" + code);
-      if (!res.ok) throw new Error("Server busy");
+      if (!res.ok) { throw new Error("Server busy"); }
       const json = await res.json();
-      if (!json || !Array.isArray(json.data) || json.data.length === 0) throw new Error("Empty");
+      if (!json || !Array.isArray(json.data) || json.data.length === 0) { throw new Error("Empty"); }
       schemeCache[code] = json;
       applySchemeData(json);
       return;
     } catch (e) {
-      if (attempt < 3) await new Promise(r => setTimeout(r, 1000));
+      if (attempt < 3) { await new Promise(function(r) { setTimeout(r, 1000); }); }
     }
   }
 }
@@ -293,15 +276,15 @@ function applySchemeData(json) {
   setElText("scheme-name", meta.scheme_name || json.schemeName || json.n || "Mutual Fund Scheme");
   setElText("scheme-meta", metaParts.join("  |  "));
 
-  currentNavHistory = json.data.map(d => {
+  currentNavHistory = json.data.map(function(d) {
     const parts = d.date.split("-");
     return { dateStr: d.date, dateObj: new Date(parts[2] + "-" + parts[1] + "-" + parts[0]), nav: parseFloat(d.nav) };
-  }).filter(d => !isNaN(d.nav) && !isNaN(d.dateObj.getTime())).reverse();
+  }).filter(function(d) { return !isNaN(d.nav) && !isNaN(d.dateObj.getTime()); }).reverse();
 
-  if (currentNavHistory.length === 0) return;
-  document.querySelectorAll(".range-btn[data-range]").forEach(b => b.classList.remove("active"));
+  if (currentNavHistory.length === 0) { return; }
+  document.querySelectorAll(".range-btn[data-range]").forEach(function(b) { b.classList.remove("active"); });
   const defaultBtn = document.querySelector('.range-btn[data-range="1Y"]');
-  if (defaultBtn) defaultBtn.classList.add("active");
+  if (defaultBtn) { defaultBtn.classList.add("active"); }
   calculateMetrics();
   renderSvgGraph("1Y");
 }
@@ -311,20 +294,20 @@ function getNavDaysAgo(days) {
   const targetTime = latest.dateObj.getTime() - days * 86400000;
   let closest = currentNavHistory[0];
   for (let i = 0; i < currentNavHistory.length; i++) {
-    if (currentNavHistory[i].dateObj.getTime() <= targetTime) closest = currentNavHistory[i];
-    else break;
+    if (currentNavHistory[i].dateObj.getTime() <= targetTime) { closest = currentNavHistory[i]; }
+    else { break; }
   }
   return closest;
 }
 
 function formatPct(val) {
-  if (val === null || isNaN(val)) return "—";
+  if (val === null || isNaN(val)) { return "—"; }
   return (val >= 0 ? "+" : "") + val.toFixed(2) + "%";
 }
 
 function setPctWithColor(id, val) {
   const el = document.getElementById(id);
-  if (!el) return;
+  if (!el) { return; }
   el.textContent = formatPct(val);
   el.style.color = (val === null || isNaN(val)) ? "#64748b" : (val >= 0 ? "#059669" : "#dc2626");
 }
@@ -347,23 +330,23 @@ function calculateMetrics() {
   }
 
   const oneYearAgoTime = latest.dateObj.getTime() - 365 * 86400000;
-  const last1YData = currentNavHistory.filter(d => d.dateObj.getTime() >= oneYearAgoTime);
-  const navs1Y = (last1YData.length > 0 ? last1YData : currentNavHistory).map(d => d.nav);
-  setElText("week-52-range", "₹" + Math.min(...navs1Y).toFixed(2) + " / ₹" + Math.max(...navs1Y).toFixed(2));
+  const last1YData = currentNavHistory.filter(function(d) { return d.dateObj.getTime() >= oneYearAgoTime; });
+  const navs1Y = (last1YData.length > 0 ? last1YData : currentNavHistory).map(function(d) { return d.nav; });
+  setElText("week-52-range", "₹" + Math.min.apply(null, navs1Y).toFixed(2) + " / ₹" + Math.max.apply(null, navs1Y).toFixed(2));
 
-  const calcAbs = (days) => {
+  function calcAbs(days) {
     const old = getNavDaysAgo(days);
-    if (latest.dateObj.getTime() - old.dateObj.getTime() < days * 0.75 * 86400000) return null;
+    if (latest.dateObj.getTime() - old.dateObj.getTime() < days * 0.75 * 86400000) { return null; }
     return ((latest.nav - old.nav) / old.nav) * 100;
-  };
+  }
 
-  const calcCagr = (years) => {
+  function calcCagr(years) {
     const days = years * 365.25;
     const old = getNavDaysAgo(days);
     const actualYears = (latest.dateObj - old.dateObj) / (365.25 * 86400000);
-    if (actualYears < years * 0.85) return null;
+    if (actualYears < years * 0.85) { return null; }
     return (Math.pow(latest.nav / old.nav, 1 / actualYears) - 1) * 100;
-  };
+  }
 
   const r1m = calcAbs(30);
   const r3m = calcAbs(90);
@@ -383,21 +366,21 @@ function calculateMetrics() {
   setPctWithColor("ret-3y", r3y);
   setPctWithColor("ret-5y", r5y);
 
-  const setLump = (id, ret, isCagr, yrs) => {
+  function setLump(id, ret, isCagr, yrs) {
     const el = document.getElementById(id);
-    if (!el) return;
+    if (!el) { return; }
     if (ret === null || isNaN(ret)) { el.textContent = "—"; return; }
     const val = isCagr ? 100000 * Math.pow(1 + ret / 100, yrs) : 100000 * (1 + ret / 100);
     el.textContent = "₹" + Math.round(val).toLocaleString("en-IN");
-  };
+  }
   setLump("lump-1y", r1y, false, 1);
   setLump("lump-3y", r3y, true, 3);
   setLump("lump-5y", r5y, true, 5);
 }
 
-document.querySelectorAll(".range-btn[data-range]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".range-btn[data-range]").forEach(b => b.classList.remove("active"));
+document.querySelectorAll(".range-btn[data-range]").forEach(function(btn) {
+  btn.addEventListener("click", function() {
+    document.querySelectorAll(".range-btn[data-range]").forEach(function(b) { b.classList.remove("active"); });
     btn.classList.add("active");
     renderSvgGraph(btn.dataset.range);
   });
@@ -406,7 +389,7 @@ document.querySelectorAll(".range-btn[data-range]").forEach(btn => {
 function renderSvgGraph(range) {
   const container = document.getElementById("svg-chart-box");
   const labelEl = document.getElementById("chart-range-label");
-  if (!container || currentNavHistory.length === 0) return;
+  if (!container || currentNavHistory.length === 0) { return; }
 
   const latest = currentNavHistory[currentNavHistory.length - 1];
   let days = 365;
@@ -415,19 +398,3 @@ function renderSvgGraph(range) {
   if (range === "3M") { days = 90; titleText = "NAV Growth (3 Months)"; }
   if (range === "6M") { days = 180; titleText = "NAV Growth (6 Months)"; }
   if (range === "3Y") { days = 1095; titleText = "NAV Growth (3 Years)"; }
-  if (range === "5Y") { days = 1825; titleText = "NAV Growth (5 Years)"; }
-  if (range === "MAX") { days = 18250; titleText = "NAV Growth (Since Inception)"; }
-
-  const cutoff = latest.dateObj.getTime() - days * 86400000;
-  let data = range === "MAX" ? currentNavHistory : currentNavHistory.filter(d => d.dateObj.getTime() >= cutoff);
-  if (data.length < 2) data = currentNavHistory;
-  if (data.length > 140) {
-    const step = Math.ceil(data.length / 140);
-    data = data.filter((_, idx) => idx % step === 0 || idx === data.length - 1);
-  }
-
-  const startItem = data[0];
-  const endItem = data[data.length - 1];
-  const periodChange = ((endItem.nav - startItem.nav) / startItem.nav) * 100;
-  const sign = periodChange >= 0 ? "+" : "";
-  const pctColor = periodChange >= 0 ? "#059669" : "#dc2626";
