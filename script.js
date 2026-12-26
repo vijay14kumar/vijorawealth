@@ -271,7 +271,12 @@ if (searchInput && dropdown) {
     searchTimeout = setTimeout(async function() {
       try {
         const res = await fetch(MF_HOST + "/search?q=" + encodeURIComponent(query));
-        const apiMatches = await res.json();
+        let apiMatches = await res.json();
+        if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
+          const res2 = await fetch(MF_HOST + "/search?q=" + encodeURIComponent(words[0]));
+          const broad = await res2.json();
+          apiMatches = (broad || []).filter(function(s) { return words.every(function(w) { return s.schemeName.toLowerCase().includes(w); }); });
+        }
         renderSearchDropdown((apiMatches || []).slice(0, 60));
       } catch (err) {
         dropdown.innerHTML = '<div class="search-item">⚠ Server busy, please try again</div>';
@@ -969,13 +974,4 @@ function buildCalcCanvas() {
   ctx.fillStyle = "#0a192f";
   ctx.fillRect(40, 325, 820, 95);
   ctx.fillStyle = "#d4af37";
-  ctx.fillRect(40, 325, 8, 95);
-  ctx.fillStyle = "#f7e488";
-  ctx.font = "bold 16px sans-serif";
-  ctx.fillText("ESTIMATED FUTURE VALUE", 70, 362);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 32px sans-serif";
-  ctx.fillText(tot, 70, 402);
-
-  ctx.fillStyle = "#0a192f";
-  ctx.fillRect(0, 448, 900, 7
+  ctx.fillRect(40, 32
