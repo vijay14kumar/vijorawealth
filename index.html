@@ -4,21 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vijora Wealth | Live Mutual Fund NAV, NFO, NCD & Calculators</title>
-  <link rel="preconnect" href="https://googleapis.com" />
-  <link rel="preconnect" href="https://gstatic.com" crossorigin />
-  <link href="https://googleapis.com" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <style>
-    .mf-split-grid {
-      display: grid;
-      grid-template-columns: 1fr 1.35fr;
-      gap: 24px;
-      align-items: center;
-      padding: 20px 0;
-    }
-    @media (max-width: 860px) {
-      .mf-split-grid { grid-template-columns: 1fr; }
-    }
+    .mf-split-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 24px; align-items: center; padding: 20px 0; }
+    @media (max-width: 860px) { .mf-split-grid { grid-template-columns: 1fr; } }
     .nav-label { display: block; font-size: 0.9rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
     .nav-hero-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .big-nav-price { font-size: 2.5rem; font-weight: 800; color: var(--navy-dark); line-height: 1.1; }
@@ -185,7 +174,6 @@
               <span id="daily-change-pill" class="nav-change-pill">—</span>
             </div>
             <p id="nav-date" class="nav-as-of">As of —</p>
-
             <div class="nav-mini-meta">
               <span>52W Low/High: <strong id="week-52-range">—</strong></span>
               <span>•</span>
@@ -360,7 +348,7 @@
     <div class="vw-modal-box">
       <div class="vw-modal-header">
         <div style="display:flex; align-items:center; gap:10px;">
-          <svg width="30" height="30" viewBox="0 0 32 32" fill="none" xmlns="http://w3.org">
+          <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
             <circle cx="16" cy="16" r="16" fill="#25D366"/>
             <path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="white"/>
           </svg>
@@ -391,26 +379,6 @@
     </div>
   </div>
 
-  <!-- Bulletproof Inline Tab Switcher + Cache-Busted Script -->
-  <script>
-    function switchSection(tabName) {
-      var list = ["home", "mf", "nfo", "ncd", "calc"];
-      for (var i = 0; i < list.length; i++) {
-        var el = document.getElementById("section-" + list[i]);
-        var tab = document.getElementById("tab-" + list[i]);
-        if (el) el.style.display = "none";
-        if (tab) tab.classList.remove("active");
-      }
-      var activeSec = document.getElementById("section-" + tabName);
-      var activeTab = document.getElementById("tab-" + tabName);
-      if (activeSec) activeSec.style.display = "block";
-      if (activeTab) activeTab.classList.add("active");
-      if (tabName === "mf" && typeof currentNavHistory !== "undefined" && currentNavHistory.length === 0 && typeof loadSchemeDetails === "function") {
-        loadSchemeDetails("151812");
-      }
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  </script>
-  <script src="script.js?v=20261226_final"></script>
+  <script src="script.js?v=20261226_v2"></script>
 </body>
 </html>
