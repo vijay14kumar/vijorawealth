@@ -17,7 +17,7 @@ function setElText(id, text) {
   if (el) { el.textContent = text; }
 }
 
-// ==================== 2. NFO & NCD DATA + INSTANT RENDERING ====================
+// ==================== 2. NFO & NCD DATA + RENDERING ====================
 const activeNFOs = [
   { amc: "HDFC Mutual Fund", name: "HDFC BSE Capital Markets ETF", category: "Sectoral / Capital Markets ETF", openDate: "24 Dec 2026", closeDate: "04 Jan 2027", allotmentDate: "11 Jan 2027", minInvest: "₹500", status: "● Live NFO" },
   { amc: "Motilal Oswal Mutual Fund", name: "Motilal Oswal Nifty Energy Index Fund", category: "Thematic Index Fund", openDate: "22 Dec 2026", closeDate: "31 Dec 2026", allotmentDate: "07 Jan 2027", minInvest: "₹500 (SIP/Lumpsum)", status: "● Live NFO" },
@@ -170,21 +170,24 @@ async function handlePosterExport(canvas, filename, captionText, isShare) {
   }, "image/jpeg", 0.95);
 }
 
-// ==================== 4. LIVE MUTUAL FUND SEARCH & DETAILS ====================
+// ==================== 4. NAV_DATA.JSON + LIVE MUTUAL FUND SEARCH ====================
 async function initMutualFunds() {
   const statusEl = document.getElementById("search-status");
   if (statusEl) {
-    statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
+    statusEl.textContent = "⏳ Loading Mutual Fund Schemes from nav_data.json...";
     statusEl.style.color = "#d97706";
   }
-  await loadLocalBackupJson();
+
+  await loadLocalBackupJson("./nav_data.json");
+
   if (allSchemes.length > 0) {
     if (statusEl) {
-      statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
+      statusEl.textContent = "✓ Instant Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes from nav_data.json)";
       statusEl.style.color = "#059669";
     }
     return;
   }
+
   try {
     const res = await fetch(MF_HOST);
     if (res.ok) {
@@ -203,9 +206,10 @@ async function initMutualFunds() {
       }
     }
   } catch (e) {}
+
   if (statusEl) {
     if (allSchemes.length > 0) {
-      statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
+      statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes)";
     } else {
       statusEl.textContent = "✓ Live Search Ready! Type the fund name.";
     }
@@ -213,17 +217,18 @@ async function initMutualFunds() {
   }
 }
 
-async function loadLocalBackupJson() {
+async function loadLocalBackupJson(filePath) {
   try {
-    const res = await fetch("./nav_data.json?v=" + new Date().toISOString().slice(0, 10));
+    const res = await fetch(filePath + "?t=" + Date.now());
     if (!res.ok) { return; }
     const json = await res.json();
     if (!json) { return; }
     const existingCodes = new Set(allSchemes.map(function(s) { return String(s.schemeCode); }));
+
     if (Array.isArray(json)) {
       json.forEach(function(item) {
         const code = String(item.c || item.schemeCode || item.code || item.scheme_code || "");
-        const name = item.n || item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
+        const name = item.n || item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name) || "";
         if (code) {
           localNavMap[code] = item;
           if (name && !existingCodes.has(code)) {
@@ -236,8 +241,9 @@ async function loadLocalBackupJson() {
       const source = json.schemes || json.data || json;
       Object.keys(source).forEach(function(k) {
         const val = source[k];
-        const code = String(val.c || val.schemeCode || val.code || k);
-        const name = val.n || val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name);
+        if (!val || typeof val !== "object") { return; }
+        const code = String(val.c || val.schemeCode || val.code || val.scheme_code || k);
+        const name = val.n || val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name) || "";
         localNavMap[code] = val;
         if (name && !existingCodes.has(code)) {
           existingCodes.add(code);
@@ -262,7 +268,9 @@ if (searchInput && dropdown) {
     }
     const words = query.toLowerCase().split(/\s+/);
     if (allSchemes.length > 0) {
-      const matches = allSchemes.filter(function(s) { return words.every(function(w) { return s.schemeName.toLowerCase().includes(w); }); }).slice(0, 60);
+      const matches = allSchemes.filter(function(s) {
+        return words.every(function(w) { return s.schemeName.toLowerCase().includes(w); });
+      }).slice(0, 60);
       renderSearchDropdown(matches);
       return;
     }
@@ -275,11 +283,13 @@ if (searchInput && dropdown) {
         if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
           const res2 = await fetch(MF_HOST + "/search?q=" + encodeURIComponent(words[0]));
           const broad = await res2.json();
-          apiMatches = (broad || []).filter(function(s) { return words.every(function(w) { return s.schemeName.toLowerCase().includes(w); }); });
+          apiMatches = (broad || []).filter(function(s) {
+            return words.every(function(w) { return s.schemeName.toLowerCase().includes(w); });
+          });
         }
         renderSearchDropdown((apiMatches || []).slice(0, 60));
       } catch (err) {
-        dropdown.innerHTML = '<div class="search-item">⚠ Server busy, please try again</div>';
+        dropdown.innerHTML = '<div class="search-item">⚠ Unable to fetch right now, please retry</div>';
       }
     }, 250);
   });
@@ -290,7 +300,9 @@ function renderSearchDropdown(list) {
   if (!list || list.length === 0) {
     dropdown.innerHTML = '<div class="search-item">No scheme found — please check spelling</div>';
   } else {
-    dropdown.innerHTML = list.map(function(m) { return '<div class="search-item" onclick="selectScheme(\'' + m.schemeCode + '\')">' + m.schemeName + '</div>'; }).join("");
+    dropdown.innerHTML = list.map(function(m) {
+      return '<div class="search-item" onclick="selectScheme(\'' + m.schemeCode + '\')">' + m.schemeName + '</div>';
+    }).join("");
   }
   dropdown.style.display = "block";
 }
@@ -972,6 +984,4 @@ function buildCalcCanvas() {
   drawBox(460, 195, 400, 110, "Estimated Wealth Gain", gain, "#059669");
 
   ctx.fillStyle = "#0a192f";
-  ctx.fillRect(40, 325, 820, 95);
-  ctx.fillStyle = "#d4af37";
-  ctx.fillRect(40, 32
+  ctx.fillRect(40, 325, 820, 
