@@ -1,0 +1,26 @@
+<svg xmlns="http://w3.org" viewBox="0 0 430 96" width="430" height="96">
+  <defs>
+    <linearGradient id="vwShieldGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7E488"/>
+      <stop offset="50%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9E6F14"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Clean Shield Crest (No Crown) -->
+  <path d="M16,16 Q48,8 80,16 L80,48 C80,68 64,81 48,89 C32,81 16,68 16,48 Z" fill="#0A192F" stroke="url(#vwShieldGold)" stroke-width="3.2"/>
+  <path d="M22,21 Q48,14 74,21 L74,47 C74,64 60,75 48,82 C36,75 22,64 22,47 Z" fill="none" stroke="url(#vwShieldGold)" stroke-width="1" opacity="0.65"/>
+
+  <!-- Interlocking VW Monogram -->
+  <path d="M26,33 L38,64 L48,37 L58,64 L70,33" fill="none" stroke="url(#vwShieldGold)" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M33,33 L43,57 L48,44 L53,57 L63,33" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+
+  <!-- Brand Name -->
+  <text x="100" y="48" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-weight="bold" letter-spacing="2" fill="#FFFFFF">VIJORA WEALTH</text>
+
+  <!-- Gold Divider Line -->
+  <line x1="100" y1="57" x2="395" y2="57" stroke="url(#vwShieldGold)" stroke-width="1.4" opacity="0.85"/>
+
+  <!-- Tagline -->
+  <text x="101" y="75" font-family="Arial, Helvetica, sans-serif" font-size="11.5" font-weight="600" letter-spacing="2.8" fill="url(#vwShieldGold)">YOUR WEALTH, OUR COMMITMENT</text>
+</svg>
