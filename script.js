@@ -1,20 +1,24 @@
 // =========================================================
-// VIJORA WEALTH - FINAL BUG-FREE SCRIPT.JS
-// Strictly loads NFOs from nfos.json & NCDs from ncds.json
+// VIJORA WEALTH - COMPLETE FINAL SCRIPT.JS
+// 1. Fast MF NAV (/latest + Background History + Auto-Retry + Cache)
+// 2. Strict Live NFOs (nfos.json) & Live NCDs (ncds.json)
+// 3. SIP, Lumpsum & Goal Calculator + WhatsApp & JPG Share
 // =========================================================
 
 const CONFIG = {
-  ARN_NUMBER: "ARN-315238",        // Apna ARN number yahan check/update karein
+  ARN_NUMBER: "ARN-315238",        // Apna ARN number yahan check karein
   WHATSAPP_NUMBER: "919876543210", // Apna WhatsApp number (91 ke saath) yahan daalein
-  MFAPI_BASE: "https://mfapi.in"
+  MFAPI_BASE: "https://mfapi.in",
+  CACHE_TTL_MS: 24 * 60 * 60 * 1000 // 24 hours cache for scheme list
 };
 
 let allSchemesCache = [];
 let currentSchemeData = null;
+let currentSchemeCode = null;
 let currentChartRange = "MAX";
 let calcMode = "sip";
 
-// 1. TAB SWITCHING
+// 1. TAB NAVIGATION
 function switchSection(sectionName) {
   const sections = ["mf", "nfo", "ncd", "calc"];
   sections.forEach((sec) => {
@@ -22,18 +26,27 @@ function switchSection(sectionName) {
     const btn = document.getElementById(`tab-${sec}`);
     if (el) el.style.display = sec === sectionName ? "block" : "none";
     if (btn) {
-      if (sec === sectionName) {
-        btn.style.background = "#facc15";
-        btn.style.color = "#0f172a";
-      } else {
-        btn.style.background = "#1e293b";
-        btn.style.color = "#f8fafc";
-      }
+      btn.style.background = sec === sectionName ? "#facc15" : "#1e293b";
+      btn.style.color = sec === sectionName ? "#0f172a" : "#f8fafc";
     }
   });
 }
 
-// 2. STRICT DATE & STATUS HELPERS FOR JSON FEEDS
+// 2. FETCH WITH AUTO-RETRY HELPER
+async function fetchWithRetry(url, retries = 3, delayMs = 800) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      if (attempt === retries) throw err;
+      await new Promise((r) => setTimeout(r, delayMs * attempt));
+    }
+  }
+}
+
+// 3. STRICT DATE & STATUS HELPERS FOR JSON FEEDS
 function parseIssueDate(dateStr) {
   if (!dateStr || dateStr === "—" || dateStr === "-") return null;
   const parsed = new Date(dateStr);
@@ -65,7 +78,7 @@ function escapeJsString(str) {
   return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
 }
 
-// 3. LOAD NFOs STRICTLY FROM nfos.json
+// 4. LOAD NFOs STRICTLY FROM nfos.json
 async function loadNFOs() {
   const nfoGrid = document.getElementById("nfo-grid");
   const updatedBadge = document.getElementById("nfo-last-updated");
@@ -156,7 +169,7 @@ async function loadNFOs() {
   }
 }
 
-// 4. LOAD NCDs STRICTLY FROM ncds.json
+// 5. LOAD NCDs STRICTLY FROM ncds.json
 async function loadNCDs() {
   const ncdGrid = document.getElementById("ncd-grid");
   const updatedBadge = document.getElementById("ncd-last-updated");
@@ -247,11 +260,42 @@ async function loadNCDs() {
   }
 }
 
-// 5. MUTUAL FUND SEARCH & LIVE NAV (2 DECIMALS)
+// 6. MUTUAL FUND SCHEME CACHE & MULTI-WORD SEARCH
+async function loadSchemesDirectory() {
+  const statusBadge = document.getElementById("mf-status-badge");
+  try {
+    const cachedRaw = localStorage.getItem("vw_mf_schemes_v1");
+    const cachedTime = localStorage.getItem("vw_mf_schemes_time_v1");
+
+    if (cachedRaw && cachedTime && (Date.now() - parseInt(cachedTime, 10) < CONFIG.CACHE_TTL_MS)) {
+      allSchemesCache = JSON.parse(cachedRaw);
+      if (statusBadge) statusBadge.textContent = `● All ${allSchemesCache.length.toLocaleString("en-IN")} Schemes Ready! Fund ka naam type karein.`;
+      return;
+    }
+
+    const data = await fetchWithRetry(CONFIG.MFAPI_BASE, 3, 700);
+    if (Array.isArray(data) && data.length > 0) {
+      allSchemesCache = data;
+      try {
+        localStorage.setItem("vw_mf_schemes_v1", JSON.stringify(data));
+        localStorage.setItem("vw_mf_schemes_time_v1", String(Date.now()));
+      } catch (storageErr) {
+        console.warn("LocalStorage full, running in memory cache.");
+      }
+      if (statusBadge) statusBadge.textContent = `● All ${allSchemesCache.length.toLocaleString("en-IN")} Schemes Ready! Fund ka naam type karein.`;
+    }
+  } catch (err) {
+    if (statusBadge) {
+      statusBadge.style.color = "#f97316";
+      statusBadge.textContent = "● Live Search Mode Ready";
+    }
+  }
+}
+
 let searchTimeout = null;
 function handleMfSearch(event) {
   clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => triggerMfSearch(), 300);
+  searchTimeout = setTimeout(() => triggerMfSearch(), 250);
 }
 
 async function triggerMfSearch() {
@@ -267,17 +311,16 @@ async function triggerMfSearch() {
 
   try {
     if (allSchemesCache.length === 0) {
-      const res = await fetch(CONFIG.MFAPI_BASE);
-      allSchemesCache = await res.json();
+      allSchemesCache = await fetchWithRetry(CONFIG.MFAPI_BASE, 3, 700);
     }
 
     const words = query.split(/\s+/);
     const matches = allSchemesCache
       .filter((s) => words.every((w) => s.schemeName.toLowerCase().includes(w)))
-      .slice(0, 20);
+      .slice(0, 25);
 
     if (matches.length === 0) {
-      resultsBox.innerHTML = `<div style="padding: 12px; color: #fca5a5;">No matching scheme found.</div>`;
+      resultsBox.innerHTML = `<div style="padding: 12px; color: #fca5a5;">Koi matching scheme nahi mili.</div>`;
       return;
     }
 
@@ -287,39 +330,59 @@ async function triggerMfSearch() {
       </div>
     `).join("");
   } catch (err) {
-    resultsBox.innerHTML = `<div style="padding: 12px; color: #fca5a5;">Server busy. Please try again.</div>`;
+    resultsBox.innerHTML = `<div style="padding: 12px; color: #fca5a5;">API busy hai, kripya dubara search karein.</div>`;
   }
 }
 
+// 7. FAST LATEST NAV + BACKGROUND FULL HISTORY & CHART
 async function selectScheme(schemeCode) {
+  currentSchemeCode = schemeCode;
   const resultsBox = document.getElementById("mf-search-results");
   const detailsCard = document.getElementById("mf-details-card");
+  const historyStatus = document.getElementById("history-load-status");
+
   resultsBox.style.display = "none";
   detailsCard.style.display = "block";
 
-  document.getElementById("selected-fund-name").textContent = "Loading scheme details...";
+  document.getElementById("selected-fund-name").textContent = "Fetching latest NAV...";
   document.getElementById("selected-fund-nav").textContent = "₹0.00";
+  document.getElementById("ret-1y").textContent = "—";
+  document.getElementById("ret-3y").textContent = "—";
+  document.getElementById("ret-5y").textContent = "—";
+  document.getElementById("nav-chart-container").innerHTML = `<p style="color:#94a3b8; text-align:center; padding-top:60px;">Loading performance chart...</p>`;
+  if (historyStatus) historyStatus.textContent = "Loading history...";
 
   try {
-    const res = await fetch(`${CONFIG.MFAPI_BASE}/${schemeCode}`);
-    const json = await res.json();
-    currentSchemeData = json;
+    // Step A: Fast /latest endpoint first
+    const latestJson = await fetchWithRetry(`${CONFIG.MFAPI_BASE}/${schemeCode}/latest`, 3, 600);
+    if (currentSchemeCode !== schemeCode) return;
 
-    const meta = json.meta || {};
-    const navList = json.data || [];
-    const latest = navList[0] || { nav: "0", date: "—" };
-    const formattedNav = parseFloat(latest.nav || 0).toFixed(2);
+    const meta = latestJson.meta || {};
+    const latestEntry = (latestJson.data && latestJson.data[0]) ? latestJson.data[0] : { nav: "0", date: "—" };
+    const formattedNav = parseFloat(latestEntry.nav || 0).toFixed(2);
 
     document.getElementById("fund-category-badge").textContent = meta.scheme_category || "Mutual Fund";
     document.getElementById("selected-fund-name").textContent = meta.scheme_name || "Mutual Fund Scheme";
     document.getElementById("selected-fund-amc").textContent = meta.fund_house || "";
+    document.getElementById("selected-fund-isin").textContent = meta.isin_growth ? `ISIN: ${meta.isin_growth}` : "";
     document.getElementById("selected-fund-nav").textContent = `₹${formattedNav}`;
-    document.getElementById("selected-fund-date").textContent = `As on ${latest.date}`;
+    document.getElementById("selected-fund-date").textContent = `As on ${latestEntry.date}`;
+    document.getElementById("fund-type-val").textContent = meta.scheme_type || "Open Ended";
+
+    // Step B: Background full history fetch for returns & chart
+    const fullJson = await fetchWithRetry(`${CONFIG.MFAPI_BASE}/${schemeCode}`, 3, 900);
+    if (currentSchemeCode !== schemeCode) return;
+
+    currentSchemeData = fullJson;
+    const navList = fullJson.data || [];
+    if (historyStatus) historyStatus.textContent = `${navList.length} NAV data points`;
 
     calculateFundReturns(navList);
     updateChartRange(currentChartRange);
   } catch (e) {
-    document.getElementById("selected-fund-name").textContent = "Error loading fund data. Please retry.";
+    if (currentSchemeCode !== schemeCode) return;
+    document.getElementById("selected-fund-name").innerHTML = `Slow API response. <span onclick="selectScheme(${schemeCode})" style="color:#facc15; text-decoration:underline; cursor:pointer;">Click here to retry</span>`;
+    if (historyStatus) historyStatus.textContent = "";
   }
 }
 
@@ -338,14 +401,14 @@ function calculateFundReturns(navList) {
 
   const formatRet = (val) => isFinite(val) ? `<span style="color:${val >= 0 ? '#22c55e' : '#ef4444'}">${val.toFixed(2)}%</span>` : "—";
 
-  document.getElementById("ret-1y").innerHTML = nav1y > 0 ? formatRet(((latestNav - nav1y) / nav1y) * 100) : "—";
-  document.getElementById("ret-3y").innerHTML = (nav3y > 0 && navList.length > 500) ? formatRet((Math.pow(latestNav / nav3y, 1 / 3) - 1) * 100) : "—";
-  document.getElementById("ret-5y").innerHTML = (nav5y > 0 && navList.length > 1000) ? formatRet((Math.pow(latestNav / nav5y, 1 / 5) - 1) * 100) : "—";
+  document.getElementById("ret-1y").innerHTML = (nav1y > 0 && navList.length > 200) ? formatRet(((latestNav - nav1y) / nav1y) * 100) : "—";
+  document.getElementById("ret-3y").innerHTML = (nav3y > 0 && navList.length > 650) ? formatRet((Math.pow(latestNav / nav3y, 1 / 3) - 1) * 100) : "—";
+  document.getElementById("ret-5y").innerHTML = (nav5y > 0 && navList.length > 1150) ? formatRet((Math.pow(latestNav / nav5y, 1 / 5) - 1) * 100) : "—";
 }
 
 function updateChartRange(range) {
   currentChartRange = range;
-  ["1Y", "5Y", "MAX"].forEach((r) => {
+  ["1Y", "3Y", "5Y", "MAX"].forEach((r) => {
     const btn = document.getElementById(`btn-range-${r}`);
     if (btn) {
       btn.style.background = r === range ? "#facc15" : "transparent";
@@ -362,6 +425,7 @@ function renderNavChart(navList, range) {
   const container = document.getElementById("nav-chart-container");
   let sliceCount = navList.length;
   if (range === "1Y") sliceCount = Math.min(250, navList.length);
+  if (range === "3Y") sliceCount = Math.min(750, navList.length);
   if (range === "5Y") sliceCount = Math.min(1250, navList.length);
 
   const points = navList.slice(0, sliceCount).reverse();
@@ -394,7 +458,7 @@ function renderNavChart(navList, range) {
   `;
 }
 
-// 6. WHATSAPP, INQUIRY & JPG DOWNLOAD
+// 8. WHATSAPP, INQUIRY & JPG DOWNLOAD
 function inquireProduct(productTitle) {
   const msg = encodeURIComponent(`Hello Vijora Wealth, I want to inquire/invest in:\n*${productTitle}*\nPlease guide me.`);
   window.open(`https://wa.me{CONFIG.WHATSAPP_NUMBER}?text=${msg}`, "_blank");
@@ -428,47 +492,79 @@ function downloadFundJPG() {
   });
 }
 
-// 7. SIP & LUMPSUM CALCULATOR
+// 9. SIP, LUMPSUM & GOAL CALCULATOR
 function setCalcMode(mode) {
   calcMode = mode;
-  document.getElementById("amount-label").textContent = mode === "sip" ? "Monthly SIP Amount (₹)" : "Lumpsum Investment Amount (₹)";
-  document.getElementById("mode-sip").style.background = mode === "sip" ? "#facc15" : "#0f172a";
-  document.getElementById("mode-sip").style.color = mode === "sip" ? "#0f172a" : "#f8fafc";
-  document.getElementById("mode-lumpsum").style.background = mode === "lumpsum" ? "#facc15" : "#0f172a";
-  document.getElementById("mode-lumpsum").style.color = mode === "lumpsum" ? "#0f172a" : "#f8fafc";
+  const labels = {
+    sip: "Monthly SIP Amount (₹)",
+    lumpsum: "Lumpsum Investment Amount (₹)",
+    goal: "Target Goal Amount (₹)"
+  };
+  document.getElementById("amount-label").textContent = labels[mode];
+
+  if (mode === "goal" && parseFloat(document.getElementById("calc-amount").value) < 50000) {
+    document.getElementById("calc-amount").value = "1000000";
+  } else if (mode !== "goal" && parseFloat(document.getElementById("calc-amount").value) >= 500000) {
+    document.getElementById("calc-amount").value = "5000";
+  }
+
+  ["sip", "lumpsum", "goal"].forEach((m) => {
+    const btn = document.getElementById(`mode-${m}`);
+    if (btn) {
+      btn.style.background = m === mode ? "#facc15" : "#0f172a";
+      btn.style.color = m === mode ? "#0f172a" : "#f8fafc";
+    }
+  });
   calculateWealth();
 }
 
 function calculateWealth() {
-  const P = parseFloat(document.getElementById("calc-amount").value) || 0;
+  const inputVal = parseFloat(document.getElementById("calc-amount").value) || 0;
   const annualRate = parseFloat(document.getElementById("calc-rate").value) || 0;
   const years = parseFloat(document.getElementById("calc-years").value) || 0;
 
-  let invested = 0;
-  let total = 0;
+  const months = years * 12;
+  const r = annualRate / 12 / 100;
+
+  let box1 = 0, box2 = 0, box3 = 0;
 
   if (calcMode === "sip") {
-    const months = years * 12;
-    const r = annualRate / 12 / 100;
-    invested = P * months;
-    total = r > 0 ? P * ((Math.pow(1 + r, months) - 1) / r) * (1 + r) : invested;
+    document.getElementById("lbl-box1").textContent = "Invested";
+    document.getElementById("lbl-box2").textContent = "Est. Returns";
+    document.getElementById("lbl-box3").textContent = "Total Value";
+    box1 = inputVal * months;
+    box3 = r > 0 ? inputVal * ((Math.pow(1 + r, months) - 1) / r) * (1 + r) : box1;
+    box2 = Math.max(0, box3 - box1);
+  } else if (calcMode === "lumpsum") {
+    document.getElementById("lbl-box1").textContent = "Invested";
+    document.getElementById("lbl-box2").textContent = "Est. Returns";
+    document.getElementById("lbl-box3").textContent = "Total Value";
+    box1 = inputVal;
+    box3 = inputVal * Math.pow(1 + annualRate / 100, years);
+    box2 = Math.max(0, box3 - box1);
   } else {
-    invested = P;
-    total = P * Math.pow(1 + annualRate / 100, years);
+    document.getElementById("lbl-box1").textContent = "Required SIP/Mo";
+    document.getElementById("lbl-box2").textContent = "Total Invested";
+    document.getElementById("lbl-box3").textContent = "Target Goal";
+    const factor = r > 0 ? ((Math.pow(1 + r, months) - 1) / r) * (1 + r) : months;
+    const reqSip = factor > 0 ? inputVal / factor : 0;
+    box1 = reqSip;
+    box2 = reqSip * months;
+    box3 = inputVal;
   }
 
-  const returns = Math.max(0, total - invested);
-  document.getElementById("res-invested").textContent = `₹${Math.round(invested).toLocaleString("en-IN")}`;
-  document.getElementById("res-returns").textContent = `₹${Math.round(returns).toLocaleString("en-IN")}`;
-  document.getElementById("res-total").textContent = `₹${Math.round(total).toLocaleString("en-IN")}`;
+  document.getElementById("res-invested").textContent = `₹${Math.round(box1).toLocaleString("en-IN")}`;
+  document.getElementById("res-returns").textContent = `₹${Math.round(box2).toLocaleString("en-IN")}`;
+  document.getElementById("res-total").textContent = `₹${Math.round(box3).toLocaleString("en-IN")}`;
 }
 
-// 8. INITIALIZE ON PAGE LOAD
+// 10. INITIALIZE ON PAGE LOAD
 document.addEventListener("DOMContentLoaded", () => {
   const arnEl = document.getElementById("arn-display");
   if (arnEl && CONFIG.ARN_NUMBER) {
     arnEl.textContent = `AMFI Registered Distributor (${CONFIG.ARN_NUMBER})`;
   }
+  loadSchemesDirectory();
   loadNFOs();
   loadNCDs();
   calculateWealth();
