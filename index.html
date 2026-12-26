@@ -28,17 +28,17 @@
 
   <!-- Navigation Tabs -->
   <nav style="max-width: 1200px; margin: 24px auto 0; padding: 0 20px; display: flex; gap: 10px; flex-wrap: wrap;">
-    <button id="tab-mf" class="nav-tab active-tab" onclick="switchSection('mf')" style="padding: 10px 20px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; background: #facc15; color: #0f172a;">
+    <button id="tab-mf" onclick="switchSection('mf')" style="padding: 10px 20px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; background: #facc15; color: #0f172a;">
       Live MF NAV
     </button>
-    <button id="tab-nfo" class="nav-tab" onclick="switchSection('nfo')" style="padding: 10px 20px; border: 1px solid rgba(250, 204, 21, 0.3); border-radius: 8px; font-weight: 700; cursor: pointer; background: #1e293b; color: #f8fafc;">
+    <button id="tab-nfo" onclick="switchSection('nfo')" style="padding: 10px 20px; border: 1px solid rgba(250, 204, 21, 0.3); border-radius: 8px; font-weight: 700; cursor: pointer; background: #1e293b; color: #f8fafc;">
       Latest NFO
     </button>
-    <button id="tab-ncd" class="nav-tab" onclick="switchSection('ncd')" style="padding: 10px 20px; border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; font-weight: 700; cursor: pointer; background: #1e293b; color: #f8fafc;">
+    <button id="tab-ncd" onclick="switchSection('ncd')" style="padding: 10px 20px; border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; font-weight: 700; cursor: pointer; background: #1e293b; color: #f8fafc;">
       High-Yield NCD
     </button>
-    <button id="tab-calc" class="nav-tab" onclick="switchSection('calc')" style="padding: 10px 20px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; font-weight: 700; cursor: pointer; background: #1e293b; color: #f8fafc;">
-      SIP / Lumpsum Calculator
+    <button id="tab-calc" onclick="switchSection('calc')" style="padding: 10px 20px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; font-weight: 700; cursor: pointer; background: #1e293b; color: #f8fafc;">
+      SIP & Goal Calculator
     </button>
   </nav>
 
@@ -46,36 +46,40 @@
   <main style="max-width: 1200px; margin: 24px auto 60px; padding: 0 20px;">
 
     <!-- ==================== 1. LIVE MF NAV SECTION ==================== -->
-    <section id="mf-section" class="tab-content" style="display: block;">
+    <section id="mf-section" style="display: block;">
       <div style="background: #1e293b; border: 1px solid rgba(250, 204, 21, 0.25); border-radius: 14px; padding: 24px; margin-bottom: 24px;">
-        <h2 style="margin: 0 0 8px; color: #facc15;">Mutual Fund Live NAV Explorer</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+          <h2 style="margin: 0; color: #facc15;">Mutual Fund Live NAV Explorer</h2>
+          <span id="mf-status-badge" style="font-size: 0.8rem; color: #22c55e; background: rgba(34, 197, 94, 0.12); padding: 4px 10px; border-radius: 20px;">Connecting AMFI Feed...</span>
+        </div>
         <p style="margin: 0 0 16px; color: #94a3b8; font-size: 0.9rem;">Search any Indian Mutual Fund scheme (e.g., HDFC Flexi Cap, Nippon Small Cap, SBI Bluechip)</p>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <input type="text" id="mf-search-input" placeholder="Type scheme name..." onkeyup="handleMfSearch(event)" style="flex: 1; min-width: 240px; padding: 12px 16px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 1rem;" />
+          <input type="text" id="mf-search-input" placeholder="Fund ka naam type karein..." onkeyup="handleMfSearch(event)" style="flex: 1; min-width: 240px; padding: 12px 16px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 1rem;" />
           <button onclick="triggerMfSearch()" style="padding: 12px 24px; border: none; border-radius: 8px; background: #facc15; color: #0f172a; font-weight: 700; cursor: pointer;">
             Search Fund
           </button>
         </div>
-        <div id="mf-search-results" style="margin-top: 12px; max-height: 260px; overflow-y: auto; display: none; background: #0f172a; border: 1px solid #334155; border-radius: 8px;"></div>
+        <div id="mf-search-results" style="margin-top: 12px; max-height: 280px; overflow-y: auto; display: none; background: #0f172a; border: 1px solid #334155; border-radius: 8px;"></div>
       </div>
 
       <!-- Selected Fund Report Card -->
       <div id="mf-details-card" style="display: none; background: #1e293b; border: 1px solid rgba(250, 204, 21, 0.35); border-radius: 16px; padding: 24px;">
-        <div id="report-capture-area" style="background: #1e293b; padding: 12px; border-radius: 12px;">
+        <div id="report-capture-area" style="background: #1e293b; padding: 14px; border-radius: 12px;">
           <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; border-bottom: 1px solid #334155; padding-bottom: 16px;">
             <div>
               <span id="fund-category-badge" style="font-size: 0.78rem; color: #facc15; background: rgba(250, 204, 21, 0.12); padding: 4px 10px; border-radius: 20px; font-weight: 600;">Mutual Fund</span>
               <h3 id="selected-fund-name" style="margin: 10px 0 4px; font-size: 1.3rem; color: #f8fafc;">—</h3>
               <p id="selected-fund-amc" style="margin: 0; font-size: 0.88rem; color: #94a3b8;">—</p>
+              <p id="selected-fund-isin" style="margin: 4px 0 0; font-size: 0.78rem; color: #64748b;">—</p>
             </div>
             <div style="text-align: right;">
               <span style="font-size: 0.8rem; color: #94a3b8; display: block;">Latest NAV</span>
-              <strong id="selected-fund-nav" style="font-size: 1.8rem; color: #22c55e;">₹0.00</strong>
+              <strong id="selected-fund-nav" style="font-size: 1.9rem; color: #22c55e;">₹0.00</strong>
               <span id="selected-fund-date" style="font-size: 0.8rem; color: #cbd5e1; display: block;">As on —</span>
             </div>
           </div>
 
-          <!-- Returns Summary -->
+          <!-- Returns & Key Metrics -->
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 18px 0;">
             <div style="background: #0f172a; padding: 12px; border-radius: 10px; text-align: center;">
               <span style="font-size: 0.78rem; color: #94a3b8; display: block;">1Y Return</span>
@@ -89,13 +93,21 @@
               <span style="font-size: 0.78rem; color: #94a3b8; display: block;">5Y CAGR</span>
               <strong id="ret-5y" style="color: #f8fafc; font-size: 1.05rem;">—</strong>
             </div>
+            <div style="background: #0f172a; padding: 12px; border-radius: 10px; text-align: center;">
+              <span style="font-size: 0.78rem; color: #94a3b8; display: block;">Scheme Type</span>
+              <strong id="fund-type-val" style="color: #38bdf8; font-size: 0.92rem;">Open Ended</strong>
+            </div>
           </div>
 
           <!-- Chart Controls & SVG -->
-          <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-            <button id="btn-range-1Y" onclick="updateChartRange('1Y')" class="chart-btn" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #facc15; background: transparent; color: #facc15; cursor: pointer;">1Y</button>
-            <button id="btn-range-5Y" onclick="updateChartRange('5Y')" class="chart-btn" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #facc15; background: transparent; color: #facc15; cursor: pointer;">5Y</button>
-            <button id="btn-range-MAX" onclick="updateChartRange('MAX')" class="chart-btn" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #facc15; background: #facc15; color: #0f172a; font-weight: 700; cursor: pointer;">MAX</button>
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+            <div style="display: flex; gap: 8px;">
+              <button id="btn-range-1Y" onclick="updateChartRange('1Y')" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #facc15; background: transparent; color: #facc15; cursor: pointer;">1Y</button>
+              <button id="btn-range-3Y" onclick="updateChartRange('3Y')" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #facc15; background: transparent; color: #facc15; cursor: pointer;">3Y</button>
+              <button id="btn-range-5Y" onclick="updateChartRange('5Y')" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #facc15; background: transparent; color: #facc15; cursor: pointer;">5Y</button>
+              <button id="btn-range-MAX" onclick="updateChartRange('MAX')" style="padding: 6px 14px; border-radius: 6px; border: 1px solid #facc15; background: #facc15; color: #0f172a; font-weight: 700; cursor: pointer;">MAX</button>
+            </div>
+            <span id="history-load-status" style="font-size: 0.78rem; color: #94a3b8;"></span>
           </div>
           <div id="nav-chart-container" style="background: #0f172a; border-radius: 10px; padding: 14px; min-height: 180px;"></div>
         </div>
@@ -116,7 +128,7 @@
     </section>
 
     <!-- ==================== 2. LATEST NFO SECTION (STRICTLY FROM nfos.json) ==================== -->
-    <section id="nfo-section" class="tab-content" style="display: none;">
+    <section id="nfo-section" style="display: none;">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">
         <div>
           <h2 style="margin: 0; color: #facc15;">Latest New Fund Offers (NFO)</h2>
@@ -133,7 +145,7 @@
     </section>
 
     <!-- ==================== 3. LATEST NCD SECTION (STRICTLY FROM ncds.json) ==================== -->
-    <section id="ncd-section" class="tab-content" style="display: none;">
+    <section id="ncd-section" style="display: none;">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;">
         <div>
           <h2 style="margin: 0; color: #38bdf8;">Latest Non-Convertible Debentures (NCD)</h2>
@@ -149,13 +161,14 @@
       </div>
     </section>
 
-    <!-- ==================== 4. SIP / LUMPSUM CALCULATOR SECTION ==================== -->
-    <section id="calc-section" class="tab-content" style="display: none;">
-      <div style="background: #1e293b; border: 1px solid rgba(250, 204, 21, 0.25); border-radius: 16px; padding: 24px; max-width: 650px; margin: 0 auto;">
-        <h2 style="margin: 0 0 16px; color: #facc15;">SIP & Lumpsum Wealth Calculator</h2>
-        <div style="display: flex; gap: 10px; margin-bottom: 18px;">
+    <!-- ==================== 4. SIP, LUMPSUM & GOAL CALCULATOR ==================== -->
+    <section id="calc-section" style="display: none;">
+      <div style="background: #1e293b; border: 1px solid rgba(250, 204, 21, 0.25); border-radius: 16px; padding: 24px; max-width: 680px; margin: 0 auto;">
+        <h2 style="margin: 0 0 16px; color: #facc15;">SIP, Lumpsum & Goal Planner</h2>
+        <div style="display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap;">
           <button id="mode-sip" onclick="setCalcMode('sip')" style="flex: 1; padding: 10px; border: none; border-radius: 8px; background: #facc15; color: #0f172a; font-weight: 700; cursor: pointer;">Monthly SIP</button>
           <button id="mode-lumpsum" onclick="setCalcMode('lumpsum')" style="flex: 1; padding: 10px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; color: #f8fafc; font-weight: 700; cursor: pointer;">One-Time Lumpsum</button>
+          <button id="mode-goal" onclick="setCalcMode('goal')" style="flex: 1; padding: 10px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; color: #f8fafc; font-weight: 700; cursor: pointer;">Target Goal SIP</button>
         </div>
 
         <div style="display: grid; gap: 14px;">
@@ -175,15 +188,15 @@
 
         <div style="margin-top: 20px; background: #0f172a; border-radius: 12px; padding: 16px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center;">
           <div>
-            <span style="font-size: 0.78rem; color: #94a3b8; display: block;">Invested</span>
+            <span id="lbl-box1" style="font-size: 0.78rem; color: #94a3b8; display: block;">Invested</span>
             <strong id="res-invested" style="color: #f8fafc; font-size: 1.05rem;">₹6,00,000</strong>
           </div>
           <div>
-            <span style="font-size: 0.78rem; color: #94a3b8; display: block;">Est. Returns</span>
+            <span id="lbl-box2" style="font-size: 0.78rem; color: #94a3b8; display: block;">Est. Returns</span>
             <strong id="res-returns" style="color: #22c55e; font-size: 1.05rem;">₹5,61,695</strong>
           </div>
           <div>
-            <span style="font-size: 0.78rem; color: #94a3b8; display: block;">Total Value</span>
+            <span id="lbl-box3" style="font-size: 0.78rem; color: #94a3b8; display: block;">Total Value</span>
             <strong id="res-total" style="color: #facc15; font-size: 1.15rem;">₹11,61,695</strong>
           </div>
         </div>
