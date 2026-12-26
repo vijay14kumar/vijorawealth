@@ -686,7 +686,7 @@ async function buildMfReportCanvas() {
 
   ctx.fillStyle = "#0b192c";
   ctx.font = "bold 15px sans-serif";
-  ctx.fillText("Contact Vijora Wealth (" + ARN_NUMBER + ") for SIP, Lumpsum, NFO & NCD Advisory  |  www.vijorawealth.com", 40, 480);
+  ctx.fillText("Contact Vijora Wealth (" + ARN_NUMBER + ") for SIP, Lumpsum, NFO & NCD Advisory  |  vijorawealth.com", 40, 480);
 
   return { canvas: canvas, name: name };
 }
@@ -712,33 +712,48 @@ if (waShareBtn) {
   });
 }
 
-// ==================== 7. NFO & NCD DATA ====================
-var activeNFOs = [
-  { amc: "HDFC Mutual Fund", name: "HDFC BSE Capital Markets ETF", category: "Sectoral / Capital Markets ETF", openDate: "24 Dec 2026", closeDate: "04 Jan 2027", allotmentDate: "11 Jan 2027", minInvest: "₹500", status: "● Live NFO" },
-  { amc: "Motilal Oswal Mutual Fund", name: "Motilal Oswal Nifty Energy Index Fund", category: "Thematic Index Fund", openDate: "22 Dec 2026", closeDate: "31 Dec 2026", allotmentDate: "07 Jan 2027", minInvest: "₹500 (SIP/Lumpsum)", status: "● Live NFO" },
-  { amc: "quant Mutual Fund", name: "quant Money Market Fund", category: "Debt - Money Market", openDate: "16 Dec 2026", closeDate: "30 Dec 2026", allotmentDate: "06 Jan 2027", minInvest: "₹5,000", status: "● Live NFO" },
-  { amc: "Bandhan Mutual Fund", name: "Bandhan Nifty India Defence Index Fund", category: "Sectoral / Defence", openDate: "14 Dec 2026", closeDate: "28 Dec 2026", allotmentDate: "04 Jan 2027", minInvest: "₹1,000", status: "● Live NFO" },
-  { amc: "Axis Mutual Fund", name: "Axis Nifty MidSmallcap 400 Index Fund", category: "Mid & Small Cap Index", openDate: "14 Dec 2026", closeDate: "28 Dec 2026", allotmentDate: "04 Jan 2027", minInvest: "₹100", status: "● Live NFO" },
-  { amc: "Edelweiss Mutual Fund", name: "Edelweiss BSE Midcap 150 Momentum 30 ETF", category: "Smart Beta / Momentum ETF", openDate: "14 Dec 2026", closeDate: "28 Dec 2026", allotmentDate: "04 Jan 2027", minInvest: "₹5,000", status: "● Live NFO" },
-  { amc: "Canara Robeco Mutual Fund", name: "Canara Robeco Innovation Fund", category: "Thematic Equity", openDate: "08 Jan 2027", closeDate: "22 Jan 2027", allotmentDate: "29 Jan 2027", minInvest: "₹5,000", status: "● Upcoming NFO" },
-  { amc: "Carnelian Mutual Fund", name: "Carnelian Flexi Cap Fund", category: "Equity - Flexi Cap", openDate: "15 Jan 2027", closeDate: "22 Jan 2027", allotmentDate: "29 Jan 2027", minInvest: "₹5,000", status: "● Upcoming NFO" }
-];
+// ==================== 7. NFO & NCD DATA (100% FROM ./nfos.json & ./ncds.json) ====================
+async function fetchManualNFOs() {
+  try {
+    var res = await fetch("./nfos.json?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) {
+      console.error("nfos.json load failed. HTTP Status:", res.status);
+      return [];
+    }
 
-var fallbackNCDs = [
-  { issuer: "Muthoot Finance Ltd", name: "Muthoot Finance Ltd Secured NCD", rating: "CRISIL AA+/Stable", coupon: "9.75% p.a.", maturityDate: "36 / 60 Months", security: "Secured", payout: "Monthly / Annual", faceValue: "₹1,000", minInvest: "₹10,000", status: "● Active" },
-  { issuer: "Shriram Finance Ltd", name: "Shriram Finance Ltd Secured NCD", rating: "ICRA AA/Stable", coupon: "10.15% p.a.", maturityDate: "36 / 60 Months", security: "Secured", payout: "Monthly / Cumulative", faceValue: "₹1,000", minInvest: "₹10,000", status: "● Active" }
-];
+    var json = await res.json();
+    var list = Array.isArray(json) ? json : (json.nfos || json.data || []);
+
+    return list.map(function(item) {
+      return {
+        amc: item.amc || item.fund_house || item.fundHouse || "Mutual Fund",
+        name: item.name || item.scheme_name || item.schemeName || "New Fund Offer",
+        category: item.category || item.scheme_category || "Equity / Hybrid / Debt",
+        openDate: item.openDate || item.open_date || "—",
+        closeDate: item.closeDate || item.close_date || "—",
+        allotmentDate: item.allotmentDate || item.allotment_date || "—",
+        minInvest: item.minInvest || item.min_invest || item.min_investment || "₹500",
+        status: item.status || "● Live NFO"
+      };
+    });
+  } catch (err) {
+    console.error("nfos.json error:", err);
+    return [];
+  }
+}
 
 async function fetchManualNCDs() {
   try {
-    var res = await fetch("./ncds.json?t=" + Date.now());
-    if (!res.ok) return fallbackNCDs;
+    var res = await fetch("./ncds.json?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) {
+      console.error("ncds.json load failed. HTTP Status:", res.status);
+      return [];
+    }
 
     var json = await res.json();
-    var customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
-    if (customList.length === 0) return fallbackNCDs;
+    var list = Array.isArray(json) ? json : (json.ncds || json.data || []);
 
-    return customList.map(function(item) {
+    return list.map(function(item) {
       return {
         issuer: item.issuer || item.company || item.name || "Corporate Issuer",
         name: item.issuer || item.company || item.name || "Secured NCD Issue",
@@ -753,7 +768,8 @@ async function fetchManualNCDs() {
       };
     });
   } catch (err) {
-    return fallbackNCDs;
+    console.error("ncds.json error:", err);
+    return [];
   }
 }
 
@@ -762,16 +778,7 @@ async function renderOpportunities() {
   var ncdGrid = document.getElementById("ncd-grid");
 
   if (nfoGrid) {
-    var nfoSource = activeNFOs;
-    try {
-      var nfoRes = await fetch("./nfos.json?t=" + Date.now());
-      if (nfoRes.ok) {
-        var nfoJson = await nfoRes.json();
-        var fetchedList = Array.isArray(nfoJson) ? nfoJson : (nfoJson.nfos || []);
-        if (fetchedList.length > 0) nfoSource = fetchedList;
-      }
-    } catch (e) {}
-
+    var nfoSource = await fetchManualNFOs();
     var today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -782,7 +789,7 @@ async function renderOpportunities() {
         open.setHours(0, 0, 0, 0);
         close.setHours(23, 59, 59, 999);
 
-        var dynamicStatus = nfo.status || "● Live NFO";
+        var dynamicStatus = nfo.status ? (nfo.status.indexOf("●") === 0 ? nfo.status : "● " + nfo.status) : "● Live NFO";
         if (!isNaN(open) && !isNaN(close)) {
           if (today < open) dynamicStatus = "● Upcoming NFO";
           else if (today.toDateString() === close.toDateString()) dynamicStatus = "● Closing Today";
@@ -793,45 +800,54 @@ async function renderOpportunities() {
       })
       .filter(function(nfo) { return nfo.dynamicStatus !== "CLOSED"; });
 
-    nfoGrid.innerHTML = displayedNFOList.map(function(nfo) {
-      var msg = encodeURIComponent("Hello Vijora Wealth, I would like details on investing in the *" + nfo.name + "* NFO.");
-      return (
-        '<div class="opp-card"><div>' +
-        '<div class="opp-top"><span class="opp-tag">' + nfo.category + '</span><span class="opp-status">' + nfo.dynamicStatus + '</span></div>' +
-        '<h3 class="opp-title">' + nfo.name + '</h3>' +
-        '<div class="opp-metrics">' +
-        '<div class="metric-item"><span>NFO Period</span><strong>' + nfo.openDate + ' - ' + nfo.closeDate + '</strong></div>' +
-        '<div class="metric-item"><span>Allotment Date</span><strong>' + (nfo.allotmentDate || "—") + '</strong></div>' +
-        '<div class="metric-item"><span>Min. Investment</span><strong>' + nfo.minInvest + '</strong></div>' +
-        '<div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>' +
-        '<div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>' + nfo.amc + '</strong></div>' +
-        '</div></div>' +
-        '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Apply / Details on WhatsApp</a></div>'
-      );
-    }).join("");
+    if (displayedNFOList.length === 0) {
+      nfoGrid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 30px; color: #64748b; font-weight: 600;">Abhi koi active ya upcoming NFO available nahi hai.</div>';
+    } else {
+      nfoGrid.innerHTML = displayedNFOList.map(function(nfo) {
+        var msg = encodeURIComponent("Hello Vijora Wealth, I would like details on investing in the *" + nfo.name + "* NFO.");
+        return (
+          '<div class="opp-card"><div>' +
+          '<div class="opp-top"><span class="opp-tag">' + nfo.category + '</span><span class="opp-status">' + nfo.dynamicStatus + '</span></div>' +
+          '<h3 class="opp-title">' + nfo.name + '</h3>' +
+          '<div class="opp-metrics">' +
+          '<div class="metric-item"><span>NFO Period</span><strong>' + nfo.openDate + ' - ' + nfo.closeDate + '</strong></div>' +
+          '<div class="metric-item"><span>Allotment Date</span><strong>' + (nfo.allotmentDate || "—") + '</strong></div>' +
+          '<div class="metric-item"><span>Min. Investment</span><strong>' + nfo.minInvest + '</strong></div>' +
+          '<div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>' +
+          '<div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>' + nfo.amc + '</strong></div>' +
+          '</div></div>' +
+          '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Apply / Details on WhatsApp</a></div>'
+        );
+      }).join("");
+    }
   }
 
   if (ncdGrid) {
     displayedNCDList = await fetchManualNCDs();
-    ncdGrid.innerHTML = displayedNCDList.map(function(ncd) {
-      var msg = encodeURIComponent(
-        "Hello Vijora Wealth, I would like details on investing in the *" + ncd.name + "* NCD (Coupon: " + ncd.coupon + ", Maturity: " + ncd.maturityDate + ", Min. Investment: " + ncd.minInvest + ")."
-      );
-      return (
-        '<div class="opp-card"><div>' +
-        '<div class="opp-top"><span class="opp-tag">Rating: ' + ncd.rating + '</span><span class="opp-status">' + ncd.status + '</span></div>' +
-        '<h3 class="opp-title">' + ncd.name + '</h3>' +
-        '<div class="opp-metrics">' +
-        '<div class="metric-item"><span>Coupon Rate</span><strong style="color:#059669;">' + ncd.coupon + '</strong></div>' +
-        '<div class="metric-item"><span>Maturity Date</span><strong>' + ncd.maturityDate + '</strong></div>' +
-        '<div class="metric-item"><span>Security</span><strong>' + ncd.security + '</strong></div>' +
-        '<div class="metric-item"><span>Payout</span><strong>' + ncd.payout + '</strong></div>' +
-        '<div class="metric-item"><span>Face Value</span><strong>' + ncd.faceValue + '</strong></div>' +
-        '<div class="metric-item"><span>Min. Investment</span><strong>' + ncd.minInvest + '</strong></div>' +
-        '</div></div>' +
-        '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Request NCD Form on WhatsApp</a></div>'
-      );
-    }).join("");
+
+    if (displayedNCDList.length === 0) {
+      ncdGrid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 30px; color: #64748b; font-weight: 600;">Abhi koi active Corporate NCD issue available nahi hai.</div>';
+    } else {
+      ncdGrid.innerHTML = displayedNCDList.map(function(ncd) {
+        var msg = encodeURIComponent(
+          "Hello Vijora Wealth, I would like details on investing in the *" + ncd.name + "* NCD (Coupon: " + ncd.coupon + ", Maturity: " + ncd.maturityDate + ", Min. Investment: " + ncd.minInvest + ")."
+        );
+        return (
+          '<div class="opp-card"><div>' +
+          '<div class="opp-top"><span class="opp-tag">Rating: ' + ncd.rating + '</span><span class="opp-status">' + ncd.status + '</span></div>' +
+          '<h3 class="opp-title">' + ncd.name + '</h3>' +
+          '<div class="opp-metrics">' +
+          '<div class="metric-item"><span>Coupon Rate</span><strong style="color:#059669;">' + ncd.coupon + '</strong></div>' +
+          '<div class="metric-item"><span>Maturity Date</span><strong>' + ncd.maturityDate + '</strong></div>' +
+          '<div class="metric-item"><span>Security</span><strong>' + ncd.security + '</strong></div>' +
+          '<div class="metric-item"><span>Payout</span><strong>' + ncd.payout + '</strong></div>' +
+          '<div class="metric-item"><span>Face Value</span><strong>' + ncd.faceValue + '</strong></div>' +
+          '<div class="metric-item"><span>Min. Investment</span><strong>' + ncd.minInvest + '</strong></div>' +
+          '</div></div>' +
+          '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Request NCD Form on WhatsApp</a></div>'
+        );
+      }).join("");
+    }
   }
 }
 
@@ -968,7 +984,7 @@ async function exportCalcPoster(isShare) {
   ctx.fillRect(0, 448, 900, 72);
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 14px sans-serif";
-  ctx.fillText("Vijora Wealth (" + ARN_NUMBER + ")  |  📞 +91 96088 88804  |  ✉ " + CONTACT_EMAIL + "  |  🌐 www.vijorawealth.com", 40, 480);
+  ctx.fillText("Vijora Wealth (" + ARN_NUMBER + ")  |  📞 +91 96088 88804  |  ✉ " + CONTACT_EMAIL + "  |  🌐 vijorawealth.com", 40, 480);
   ctx.fillStyle = "#d4af37";
   ctx.font = "12px sans-serif";
   ctx.fillText("Note: Returns are illustrative based on assumed rate of return. Mutual Fund investments are subject to market risks.", 40, 502);
@@ -1036,7 +1052,12 @@ function safeExportCanvas(canvas, filename, captionText, isShare) {
 }
 
 async function downloadAllNfoPoster(isShare) {
-  var list = (typeof displayedNFOList !== "undefined" && displayedNFOList.length > 0) ? displayedNFOList : activeNFOs;
+  var list = displayedNFOList || [];
+  if (list.length === 0) {
+    alert("Abhi koi active NFO available nahi hai.");
+    return;
+  }
+
   var canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 340 + list.length * 120;
@@ -1083,7 +1104,7 @@ async function downloadAllNfoPoster(isShare) {
   ctx.fillRect(0, fy, canvas.width, 115);
   ctx.fillStyle = "#f7e488";
   ctx.font = "bold 18px sans-serif";
-  ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | www.vijorawealth.com", 48, fy + 48);
+  ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | vijorawealth.com", 48, fy + 48);
   ctx.fillStyle = "#94a3b8";
   ctx.font = "13px sans-serif";
   ctx.fillText("Mutual Fund investments are subject to market risks. Read all scheme related documents carefully.", 48, fy + 82);
@@ -1092,7 +1113,12 @@ async function downloadAllNfoPoster(isShare) {
 }
 
 async function downloadAllNcdPoster(isShare) {
-  var list = (typeof displayedNCDList !== "undefined" && displayedNCDList.length > 0) ? displayedNCDList : fallbackNCDs;
+  var list = displayedNCDList || [];
+  if (list.length === 0) {
+    alert("Abhi koi active NCD available nahi hai.");
+    return;
+  }
+
   var canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 340 + list.length * 120;
@@ -1131,19 +1157,4 @@ async function downloadAllNcdPoster(isShare) {
     ctx.fillText("Rating: " + ncd.rating + " | " + ncd.security + " | Payout: " + ncd.payout, 72, y + 62);
     ctx.fillStyle = "#059669";
     ctx.font = "bold 15px sans-serif";
-    ctx.fillText("Coupon: " + ncd.coupon + " | Maturity: " + ncd.maturityDate + " | Min: " + ncd.minInvest, 72, y + 86);
-  });
-
-  var fy = canvas.height - 115;
-  ctx.fillStyle = "#0b192c";
-  ctx.fillRect(0, fy, canvas.width, 115);
-  ctx.fillStyle = "#f7e488";
-  ctx.font = "bold 18px sans-serif";
-  ctx.fillText("Apply for NCDs with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | www.vijorawealth.com", 48, fy + 48);
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "13px sans-serif";
-  ctx.fillText("Corporate NCD investments are subject to credit and market risks. Read offer documents carefully.", 48, fy + 82);
-
-  safeExportCanvas(canvas, "Vijora_Wealth_High_Yield_NCDs.jpg", "VIJORA WEALTH (" + ARN_NUMBER + ") - High-Yield Corporate NCDs", !!isShare);
-}
-
+    ctx.fillText("
