@@ -1,107 +1,26 @@
-// ==================== 0. TAB SWITCHING (LIVE MF / NFO / NCD) ====================
+// ==================== 0. TAB SWITCHING (HOME / LIVE MF / NFO / NCD / CALCULATORS) ====================
 function switchSection(tabName) {
-  const secMf = document.getElementById("section-mf");
-  const secNfo = document.getElementById("section-nfo");
-  const secNcd = document.getElementById("section-ncd");
-
-  if (secMf) secMf.style.display = "none";
-  if (secNfo) secNfo.style.display = "none";
-  if (secNcd) secNcd.style.display = "none";
-
-  const tabMf = document.getElementById("tab-mf");
-  const tabNfo = document.getElementById("tab-nfo");
-  const tabNcd = document.getElementById("tab-ncd");
-
-  if (tabMf) tabMf.classList.remove("active");
-  if (tabNfo) tabNfo.classList.remove("active");
-  if (tabNcd) tabNcd.classList.remove("active");
+  const sections = ["home", "mf", "nfo", "ncd", "calc"];
+  sections.forEach(sec => {
+    const el = document.getElementById("section-" + sec);
+    const tab = document.getElementById("tab-" + sec);
+    if (el) el.style.display = "none";
+    if (tab) tab.classList.remove("active");
+  });
 
   const activeSection = document.getElementById("section-" + tabName);
   const activeTab = document.getElementById("tab-" + tabName);
-
   if (activeSection) activeSection.style.display = "block";
   if (activeTab) activeTab.classList.add("active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // ==========================================
 // 1. CACHE & API CONFIGURATION
 // ==========================================
-const CACHE_DURATION = 60 * 60 * 1000;
-const MF_API_BASE = "https://mfapi.in";
-
-async function fetchWithRetry(url, retries = 3, delay = 1200, timeout = 8000) {
-  for (let attempt = 1; attempt <= retries; attempt++) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
-
-    try {
-      const response = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
-
-      if (!response.ok) {
-        throw new Error(`HTTP Error: ${response.status}`);
-      }
-      return await response.json();
-    } catch (error) {
-      clearTimeout(timer);
-      console.warn(`Attempt ${attempt}/${retries} failed (${url}):`, error.message);
-
-      if (attempt === retries) {
-        throw new Error("API server is currently busy, please try again shortly.");
-      }
-      await new Promise((res) => setTimeout(res, delay * attempt));
-    }
-  }
-}
-
-function getCachedData(key) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (Date.now() - parsed.timestamp < CACHE_DURATION) {
-      return parsed.data;
-    }
-    localStorage.removeItem(key);
-  } catch (e) {
-    console.warn("Cache read error:", e);
-  }
-  return null;
-}
-
-function setCachedData(key, data) {
-  try {
-    localStorage.setItem(key, JSON.stringify({ timestamp: Date.now(), data }));
-  } catch (e) {
-    console.warn("Cache save error:", e);
-  }
-}
-
-async function loadMutualFundData(schemeCode, onLatestReady, onHistoryReady, onError) {
-  const latestCacheKey = `mf_latest_${schemeCode}`;
-  const historyCacheKey = `mf_history_${schemeCode}`;
-
-  try {
-    let latestData = getCachedData(latestCacheKey);
-    if (!latestData) {
-      latestData = await fetchWithRetry(`${MF_API_BASE}/${schemeCode}/latest`, 3, 1000, 6000);
-      setCachedData(latestCacheKey, latestData);
-    }
-    if (onLatestReady) onLatestReady(latestData);
-
-    let historyData = getCachedData(historyCacheKey);
-    if (!historyData) {
-      historyData = await fetchWithRetry(`${MF_API_BASE}/${schemeCode}`, 3, 1500, 12000);
-      setCachedData(historyCacheKey, historyData);
-    }
-    if (onHistoryReady) onHistoryReady(historyData);
-
-  } catch (err) {
-    if (onError) onError(err.message);
-  }
-}
-
 const WHATSAPP_NUMBER = "919608888804";
+const ARN_NUMBER = "ARN-12345";
+const CONTACT_EMAIL = "vijay14kumar@gmail.com";
 const MF_HOST = ["https:/", "api.mfapi.in", "mf"].join("/");
 const WA_HOST = ["https:/", "wa.me"].join("/");
 
@@ -109,24 +28,17 @@ let allSchemes = [];
 let localNavMap = {};
 let schemeCache = {};
 let currentNavHistory = [];
+let displayedNFOList = [];
 
-// ==================== 1. INITIALIZE SEARCH (SUPPORTS SHORT KEYS c, n, v, d, a) ====================
+// ==================== 1. INITIALIZE SEARCH ====================
 async function initMutualFunds() {
-  const statusEl =
-    document.getElementById("search-status") ||
-    Array.from(document.querySelectorAll("p, div, span")).find(
-      (el) =>
-        el.children.length === 0 &&
-        (el.textContent.includes("Search Ready") ||
-          el.textContent.includes("Loading All India"))
-    );
+  const statusEl = document.getElementById("search-status");
 
   if (statusEl) {
     statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
     statusEl.style.color = "#d97706";
   }
 
-  // Step 1: Load GitHub nav_data.json first
   await loadLocalBackupJson();
 
   if (allSchemes.length > 0) {
@@ -137,7 +49,6 @@ async function initMutualFunds() {
     return;
   }
 
-  // Step 2: Check LocalStorage cache
   try {
     const saved = localStorage.getItem("vw_master_schemes_v5");
     if (saved) {
@@ -153,7 +64,6 @@ async function initMutualFunds() {
     }
   } catch (e) {}
 
-  // Step 3: Fallback MFAPI fetch if nav_data.json is unavailable
   for (let i = 1; i <= 2; i++) {
     try {
       const res = await fetch(MF_HOST);
@@ -303,7 +213,7 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
-// ==================== 3. LOAD SCHEME ONLY WHEN CLIENT SEARCHES/CLICKS ====================
+// ==================== 3. LOAD SCHEME DETAILS ====================
 async function loadSchemeDetails(code) {
   code = String(code);
 
@@ -316,11 +226,7 @@ async function loadSchemeDetails(code) {
   }
 
   const matchedScheme = allSchemes.find(s => String(s.schemeCode) === code);
-  if (matchedScheme) {
-    document.getElementById("scheme-name").textContent = matchedScheme.schemeName;
-  } else {
-    document.getElementById("scheme-name").textContent = "Loading scheme data...";
-  }
+  document.getElementById("scheme-name").textContent = matchedScheme ? matchedScheme.schemeName : "Loading scheme data...";
   document.getElementById("latest-nav").textContent = "Loading…";
 
   if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
@@ -340,7 +246,7 @@ async function loadSchemeDetails(code) {
       if (!isNaN(navVal)) {
         document.getElementById("scheme-meta").textContent = `${sCat} · ${sAmc}`;
         document.getElementById("latest-nav").textContent = `₹${navVal.toFixed(4)}`;
-        document.getElementById("nav-date").textContent = `As on ${navDate} (GitHub Cache)`;
+        document.getElementById("nav-date").textContent = `As on ${navDate}`;
       }
     }
   }, 3500);
@@ -392,7 +298,7 @@ function applySchemeData(json) {
     .filter(d => !isNaN(d.nav))
     .reverse();
 
-  document.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".range-btn[data-range]").forEach(b => b.classList.remove("active"));
   const defaultBtn = document.querySelector('.range-btn[data-range="1Y"]');
   if (defaultBtn) defaultBtn.classList.add("active");
 
@@ -473,10 +379,10 @@ function calculateMetrics() {
   setLump("lump-5y", r5y, true, 5);
 }
 
-// ==================== 4. BUILT-IN INTERACTIVE SVG GRAPH ====================
-document.querySelectorAll(".range-btn").forEach(btn => {
+// ==================== 4. INTERACTIVE SVG GRAPH ====================
+document.querySelectorAll(".range-btn[data-range]").forEach(btn => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".range-btn[data-range]").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
     renderSvgGraph(btn.dataset.range);
   });
@@ -539,7 +445,7 @@ function renderSvgGraph(range) {
       <defs>
         <linearGradient id="vwGoldGrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#d4af37" stop-opacity="0.38"/>
-          <stop offset="100%" stop-color="#0b192c" stop-opacity="0.02"/>
+          <stop offset="100%" stop-color="#0a192f" stop-opacity="0.02"/>
         </linearGradient>
       </defs>
       <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="4"/>
@@ -555,344 +461,12 @@ function renderSvgGraph(range) {
       <text x="${W - padR}" y="${H - 8}" text-anchor="end" font-size="11" fill="#64748b">${endItem.dateStr}</text>
 
       <path d="${areaPath}" fill="url(#vwGoldGrad)"/>
-      <path d="${linePath}" fill="none" stroke="#0b192c" stroke-width="2.6" stroke-linejoin="round"/>
-      <circle cx="${points[points.length - 1].x}" cy="${points[points.length - 1].y}" r="4.5" fill="#d4af37" stroke="#0b192c" stroke-width="2"/>
+      <path d="${linePath}" fill="none" stroke="#0a192f" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="${points[points.length - 1].x}" cy="${points[points.length - 1].y}" r="4.5" fill="#d4af37" stroke="#0a192f" stroke-width="2"/>
     </svg>
   `;
 }
 
-// ==================== 5. INSTANT JPG DOWNLOAD (WITH LOGO) & WHATSAPP SHARE ====================
-const downloadBtn = document.getElementById("download-jpg-btn");
-if (downloadBtn) {
-  downloadBtn.addEventListener("click", async () => {
-    const name = document.getElementById("scheme-name").textContent;
-    const meta = document.getElementById("scheme-meta").textContent;
-    const nav = document.getElementById("latest-nav").textContent;
-    const navDate = document.getElementById("nav-date").textContent;
-    const r1y = document.getElementById("ret-1y").textContent;
-    const r3y = document.getElementById("ret-3y").textContent;
-    const r5y = document.getElementById("ret-5y").textContent;
-    const rMax = document.getElementById("return-max").textContent;
-
-    const canvas = document.createElement("canvas");
-    canvas.width = 900;
-    canvas.height = 520;
-    const ctx = canvas.getContext("2d");
-
-    ctx.fillStyle = "#f4f7fb";
-    ctx.fillRect(0, 0, 900, 520);
-    ctx.fillStyle = "#0b192c";
-    ctx.fillRect(0, 0, 900, 105);
-    ctx.fillStyle = "#d4af37";
-    ctx.fillRect(0, 105, 900, 5);
-
-    const loadLogo = () => new Promise((resolve) => {
-      const domLogo = document.querySelector('img[src*="logo" i], .logo img, nav img, header img');
-      if (domLogo && domLogo.complete && domLogo.naturalWidth > 0) {
-        resolve(domLogo);
-        return;
-      }
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = "./logo.png";
-    });
-
-    const logoImg = await loadLogo();
-
-    if (logoImg) {
-      ctx.drawImage(logoImg, 40, 18, 68, 68);
-    } else {
-      ctx.fillStyle = "#d4af37";
-      ctx.beginPath();
-      ctx.arc(74, 52, 32, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#0b192c";
-      ctx.font = "bold 24px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("VW", 74, 60);
-      ctx.textAlign = "left";
-    }
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 30px sans-serif";
-    ctx.fillText("VIJORA WEALTH", 122, 52);
-    ctx.fillStyle = "#d4af37";
-    ctx.font = "bold 14px sans-serif";
-    ctx.fillText("YOUR WEALTH, OUR COMMITMENT.  |  MUTUAL FUND FACT SHEET", 122, 80);
-
-    ctx.fillStyle = "#0b192c";
-    ctx.font = "bold 24px sans-serif";
-    ctx.fillText(name.slice(0, 58), 40, 155);
-    ctx.fillStyle = "#64748b";
-    ctx.font = "16px sans-serif";
-    ctx.fillText(meta, 40, 182);
-
-    const drawBox = (x, y, w, h, title, val) => {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.strokeRect(x, y, w, h);
-      ctx.fillStyle = "#64748b";
-      ctx.font = "15px sans-serif";
-      ctx.fillText(title, x + 18, y + 32);
-      ctx.fillStyle = "#059669";
-      ctx.font = "bold 24px sans-serif";
-      ctx.fillText(val, x + 18, y + 70);
-    };
-
-    drawBox(40, 215, 260, 100, `Latest NAV (${navDate})`, nav);
-    drawBox(320, 215, 260, 100, "1 Year Return", r1y);
-    drawBox(600, 215, 260, 100, "Since Inception", rMax);
-    drawBox(40, 335, 400, 95, "3 Years CAGR Return", r3y);
-    drawBox(460, 335, 400, 95, "5 Years CAGR Return", r5y);
-
-    ctx.fillStyle = "#0b192c";
-    ctx.font = "bold 15px sans-serif";
-    ctx.fillText("Contact Vijora Wealth for SIP, Lumpsum, NFO & NCD Advisory  |  vijorawealth.com", 40, 480);
-
-    const link = document.createElement("a");
-    link.download = `${name.replace(/[^a-z0-9]/gi, "_")}_VijoraWealth.jpg`;
-    link.href = canvas.toDataURL("image/jpeg", 0.95);
-    link.click();
-  });
-}
-
-const waShareBtn = document.getElementById("whatsapp-share-btn");
-if (waShareBtn) {
-  waShareBtn.addEventListener("click", () => {
-    const name = document.getElementById("scheme-name").textContent;
-    const nav = document.getElementById("latest-nav").textContent;
-    const r1y = document.getElementById("ret-1y").textContent;
-    const r3y = document.getElementById("ret-3y").textContent;
-    const r5y = document.getElementById("ret-5y").textContent;
-    const text = encodeURIComponent(`*Vijora Wealth - Mutual Fund Report*\n\n📌 *${name}*\n💰 Latest NAV: ${nav}\n📈 1Y Return: ${r1y}\n📈 3Y CAGR: ${r3y}\n📈 5Y CAGR: ${r5y}\n\nContact us for your investments!`);
-    window.open(`${WA_HOST}/${WHATSAPP_NUMBER}?text=${text}`, "_blank");
-  });
-}
-
-// ==================== 6. NFO (AUTO-UPDATE + FALLBACK) & MANUAL NCD DATA MANAGER ====================
-const activeNFOs = [
-  {
-    amc: "HDFC Mutual Fund",
-    name: "HDFC BSE Capital Markets ETF",
-    category: "Sectoral / Capital Markets ETF",
-    openDate: "24 Dec 2026",
-    closeDate: "04 Jan 2027",
-    allotmentDate: "11 Jan 2027",
-    minInvest: "₹500",
-    status: "● Live NFO"
-  },
-  {
-    amc: "Motilal Oswal Mutual Fund",
-    name: "Motilal Oswal Nifty Energy Index Fund",
-    category: "Thematic Index Fund",
-    openDate: "22 Dec 2026",
-    closeDate: "31 Dec 2026",
-    allotmentDate: "07 Jan 2027",
-    minInvest: "₹500 (SIP/Lumpsum)",
-    status: "● Live NFO"
-  },
-  {
-    amc: "quant Mutual Fund",
-    name: "quant Money Market Fund",
-    category: "Debt - Money Market",
-    openDate: "16 Dec 2026",
-    closeDate: "30 Dec 2026",
-    allotmentDate: "06 Jan 2027",
-    minInvest: "₹5,000",
-    status: "● Live NFO"
-  },
-  {
-    amc: "Bandhan Mutual Fund",
-    name: "Bandhan Nifty India Defence Index Fund",
-    category: "Sectoral / Defence",
-    openDate: "14 Dec 2026",
-    closeDate: "28 Dec 2026",
-    allotmentDate: "04 Jan 2027",
-    minInvest: "₹1,000",
-    status: "● Live NFO"
-  },
-  {
-    amc: "Axis Mutual Fund",
-    name: "Axis Nifty MidSmallcap 400 Index Fund",
-    category: "Mid & Small Cap Index",
-    openDate: "14 Dec 2026",
-    closeDate: "28 Dec 2026",
-    allotmentDate: "04 Jan 2027",
-    minInvest: "₹100",
-    status: "● Live NFO"
-  },
-  {
-    amc: "Edelweiss Mutual Fund",
-    name: "Edelweiss BSE Midcap 150 Momentum 30 ETF",
-    category: "Smart Beta / Momentum ETF",
-    openDate: "14 Dec 2026",
-    closeDate: "28 Dec 2026",
-    allotmentDate: "04 Jan 2027",
-    minInvest: "₹5,000",
-    status: "● Live NFO"
-  },
-  {
-    amc: "Canara Robeco Mutual Fund",
-    name: "Canara Robeco Innovation Fund",
-    category: "Thematic Equity",
-    openDate: "08 Jan 2027",
-    closeDate: "22 Jan 2027",
-    allotmentDate: "29 Jan 2027",
-    minInvest: "₹5,000",
-    status: "● Upcoming NFO"
-  },
-  {
-    amc: "Carnelian Mutual Fund",
-    name: "Carnelian Flexi Cap Fund",
-    category: "Equity - Flexi Cap",
-    openDate: "15 Jan 2027",
-    closeDate: "22 Jan 2027",
-    allotmentDate: "29 Jan 2027",
-    minInvest: "₹5,000",
-    status: "● Upcoming NFO"
-  }
-];
-
-async function fetchManualNCDs() {
-  try {
-    const res = await fetch(`./ncds.json?t=${Date.now()}`);
-    if (!res.ok) return [];
-
-    const json = await res.json();
-    const customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
-
-    return customList.map(item => ({
-      issuer: item.issuer || item.company || item.name || "Corporate Issuer",
-      name: item.issuer || item.company || item.name || "Secured NCD Issue",
-      rating: item.rating || "Rated NCD",
-      coupon: item.coupon || item.coupon_rate || item.yield || "—",
-      maturityDate: item.maturity_date || item.maturityDate || "—",
-      security: item.security || item.type || "Secured",
-      payout: item.payout || "Monthly",
-      faceValue: item.face_value || item.faceValue || "₹1,000",
-      minInvest: item.min_investment || item.minInvest || "₹10,000",
-      status: item.status
-        ? (item.status.startsWith("●") ? item.status : `● ${item.status}`)
-        : "● Active"
-    }));
-  } catch (err) {
-    console.warn("ncds.json load error:", err);
-    return [];
-  }
-}
-
-async function renderOpportunities() {
-  const nfoGrid = document.getElementById("nfo-grid");
-  const ncdGrid = document.getElementById("ncd-grid");
-
-  if (nfoGrid) {
-    let nfoSource = activeNFOs;
-    try {
-      const nfoRes = await fetch(`./nfos.json?t=${Date.now()}`);
-      if (nfoRes.ok) {
-        const nfoJson = await nfoRes.json();
-        const fetchedList = Array.isArray(nfoJson) ? nfoJson : (nfoJson.nfos || []);
-        if (fetchedList.length > 0) {
-          nfoSource = fetchedList;
-        }
-      }
-    } catch (e) {
-      console.warn("Using fallback activeNFOs:", e);
-    }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const validNFOs = nfoSource
-      .map(nfo => {
-        const open = new Date(nfo.openDate);
-        const close = new Date(nfo.closeDate);
-        open.setHours(0, 0, 0, 0);
-        close.setHours(23, 59, 59, 999);
-
-        let dynamicStatus = nfo.status || "● Live NFO";
-        if (!isNaN(open) && !isNaN(close)) {
-          if (today < open) {
-            dynamicStatus = "● Upcoming NFO";
-          } else if (today.toDateString() === close.toDateString()) {
-            dynamicStatus = "● Closing Today";
-          } else if (today >= open && today <= close) {
-            dynamicStatus = "● Live NFO";
-          } else {
-            dynamicStatus = "CLOSED";
-          }
-        }
-        return { ...nfo, dynamicStatus };
-      })
-      .filter(nfo => nfo.dynamicStatus !== "CLOSED");
-
-    nfoGrid.innerHTML = validNFOs.map(nfo => {
-      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like details on investing in the *${nfo.name}* NFO.`);
-      return `
-        <div class="opp-card">
-          <div>
-            <div class="opp-top">
-              <span class="opp-tag">${nfo.category}</span>
-              <span class="opp-status">${nfo.dynamicStatus}</span>
-            </div>
-            <h3 class="opp-title">${nfo.name}</h3>
-            <div class="opp-metrics">
-              <div class="metric-item"><span>NFO Period</span><strong>${nfo.openDate} - ${nfo.closeDate}</strong></div>
-              <div class="metric-item"><span>Allotment Date</span><strong>${nfo.allotmentDate || "—"}</strong></div>
-              <div class="metric-item"><span>Min. Investment</span><strong>${nfo.minInvest}</strong></div>
-              <div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>
-              <div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>${nfo.amc}</strong></div>
-            </div>
-          </div>
-          <a href="${WA_HOST}/${WHATSAPP_NUMBER}?text=${msg}" target="_blank" class="opp-cta">
-            📲 Apply / Details on WhatsApp
-          </a>
-        </div>
-      `;
-    }).join("");
-  }
-
-  if (ncdGrid) {
-    const manualNCDs = await fetchManualNCDs();
-    if (manualNCDs.length === 0) {
-      ncdGrid.innerHTML = `<p style="color:#64748b; padding:12px;">No active NCD issues are currently listed.</p>`;
-      return;
-    }
-
-    ncdGrid.innerHTML = manualNCDs.map(ncd => {
-      const msg = encodeURIComponent(
-        `Hello Vijora Wealth, I would like details on investing in the *${ncd.name}* NCD (Coupon: ${ncd.coupon}, Maturity: ${ncd.maturityDate}, Min. Investment: ${ncd.minInvest}).`
-      );
-      return `
-        <div class="opp-card">
-          <div>
-            <div class="opp-top">
-              <span class="opp-tag">Rating: ${ncd.rating}</span>
-              <span class="opp-status">${ncd.status}</span>
-            </div>
-            <h3 class="opp-title">${ncd.name}</h3>
-            <div class="opp-metrics">
-              <div class="metric-item"><span>Coupon Rate</span><strong style="color:#059669;">${ncd.coupon}</strong></div>
-              <div class="metric-item"><span>Maturity Date</span><strong>${ncd.maturityDate}</strong></div>
-              <div class="metric-item"><span>Security</span><strong>${ncd.security}</strong></div>
-              <div class="metric-item"><span>Payout</span><strong>${ncd.payout}</strong></div>
-              <div class="metric-item"><span>Face Value</span><strong>${ncd.faceValue}</strong></div>
-              <div class="metric-item"><span>Min. Investment</span><strong>${ncd.minInvest}</strong></div>
-            </div>
-          </div>
-          <a href="${WA_HOST}/${WHATSAPP_NUMBER}?text=${msg}" target="_blank" class="opp-cta">
-            📲 Request NCD Form on WhatsApp
-          </a>
-        </div>
-      `;
-    }).join("");
-  }
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  renderOpportunities();
-  initMutualFunds();
-});
+// Helper: Draw Brand Shield Crest Logo directly onto any Canvas (Never fails CORS)
+function drawBrandShieldOnCanvas(ctx, x, y, size) {
+  const s = size / 8
