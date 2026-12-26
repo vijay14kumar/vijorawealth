@@ -1,24 +1,34 @@
 // ==================== 0. TAB SWITCHING (HOME / LIVE MF / NFO / NCD / CALC) ====================
 function switchSection(tabName) {
-  var allTabs = ["home", "mf", "nfo", "ncd", "calc"];
-  for (var i = 0; i < allTabs.length; i++) {
-    var sec = document.getElementById("section-" + allTabs[i]);
-    var tab = document.getElementById("tab-" + allTabs[i]);
-    if (sec) sec.style.display = "none";
-    if (tab) tab.classList.remove("active");
-  }
+  var secHome = document.getElementById("section-home");
+  var secMf = document.getElementById("section-mf");
+  var secNfo = document.getElementById("section-nfo");
+  var secNcd = document.getElementById("section-ncd");
+  var secCalc = document.getElementById("section-calc");
+
+  if (secHome) secHome.style.display = "none";
+  if (secMf) secMf.style.display = "none";
+  if (secNfo) secNfo.style.display = "none";
+  if (secNcd) secNcd.style.display = "none";
+  if (secCalc) secCalc.style.display = "none";
+
+  var tabHome = document.getElementById("tab-home");
+  var tabMf = document.getElementById("tab-mf");
+  var tabNfo = document.getElementById("tab-nfo");
+  var tabNcd = document.getElementById("tab-ncd");
+  var tabCalc = document.getElementById("tab-calc");
+
+  if (tabHome) tabHome.classList.remove("active");
+  if (tabMf) tabMf.classList.remove("active");
+  if (tabNfo) tabNfo.classList.remove("active");
+  if (tabNcd) tabNcd.classList.remove("active");
+  if (tabCalc) tabCalc.classList.remove("active");
 
   var activeSection = document.getElementById("section-" + tabName);
   var activeTab = document.getElementById("tab-" + tabName);
 
   if (activeSection) activeSection.style.display = "block";
   if (activeTab) activeTab.classList.add("active");
-
-  if (tabName === "mf" && currentNavHistory.length === 0) {
-    loadSchemeDetails("151812");
-  }
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // ==================== 1. CONFIGURATION & STATE ====================
@@ -325,7 +335,7 @@ function applySchemeData(json) {
     .filter(function(d) { return !isNaN(d.nav); })
     .reverse();
 
-  document.querySelectorAll(".range-btn[data-range]").forEach(function(b) { b.classList.remove("active"); });
+  document.querySelectorAll(".range-btn").forEach(function(b) { b.classList.remove("active"); });
   var defaultBtn = document.querySelector('.range-btn[data-range="1Y"]');
   if (defaultBtn) defaultBtn.classList.add("active");
 
@@ -358,16 +368,6 @@ function calculateMetrics() {
   setElText("latest-nav", "₹" + latest.nav.toFixed(4));
   setElText("nav-date", "As on " + latest.dateStr);
   setElText("inception-date", "Since " + first.dateStr);
-
-  var prev = currentNavHistory.length > 1 ? currentNavHistory[currentNavHistory.length - 2] : latest;
-  var diff = latest.nav - prev.nav;
-  var diffPct = prev.nav ? (diff / prev.nav) * 100 : 0;
-  var changePill = document.getElementById("daily-change-pill");
-  if (changePill) {
-    var sign = diff >= 0 ? "+" : "";
-    changePill.textContent = (diff >= 0 ? "↗ " : "↘ ") + sign + "₹" + diff.toFixed(3) + " (" + sign + diffPct.toFixed(2) + "%)";
-    changePill.classList.toggle("neg", diff < 0);
-  }
 
   var oneYearAgoTime = latest.dateObj.getTime() - 365 * 24 * 60 * 60 * 1000;
   var last1YData = currentNavHistory.filter(function(d) { return d.dateObj.getTime() >= oneYearAgoTime; });
@@ -419,9 +419,9 @@ function calculateMetrics() {
 }
 
 // ==================== 5. BUILT-IN INTERACTIVE SVG GRAPH ====================
-document.querySelectorAll(".range-btn[data-range]").forEach(function(btn) {
+document.querySelectorAll(".range-btn").forEach(function(btn) {
   btn.addEventListener("click", function() {
-    document.querySelectorAll(".range-btn[data-range]").forEach(function(b) { b.classList.remove("active"); });
+    document.querySelectorAll(".range-btn").forEach(function(b) { b.classList.remove("active"); });
     btn.classList.add("active");
     renderSvgGraph(btn.dataset.range);
   });
@@ -435,9 +435,6 @@ function renderSvgGraph(range) {
   var latest = currentNavHistory[currentNavHistory.length - 1];
   var days = 365;
   var titleText = "NAV Growth Graph (1 Year)";
-  if (range === "1M") { days = 30; titleText = "NAV Growth Graph (1 Month)"; }
-  if (range === "3M") { days = 90; titleText = "NAV Growth Graph (3 Months)"; }
-  if (range === "6M") { days = 180; titleText = "NAV Growth Graph (6 Months)"; }
   if (range === "3Y") { days = 365 * 3; titleText = "NAV Growth Graph (3 Years)"; }
   if (range === "5Y") { days = 365 * 5; titleText = "NAV Growth Graph (5 Years)"; }
   if (range === "MAX") { days = 365 * 50; titleText = "NAV Growth Graph (Since Inception)"; }
@@ -551,11 +548,6 @@ function triggerCanvasDownload(canvas, filename) {
   return dataUrl;
 }
 
-function closeWaModal() {
-  var modal = document.getElementById("wa-jpg-modal");
-  if (modal) modal.style.display = "none";
-}
-
 async function handlePosterExport(canvas, filename, captionText, isShare) {
   if (!canvas) return;
   if (!isShare) {
@@ -576,33 +568,8 @@ async function handlePosterExport(canvas, filename, captionText, isShare) {
       }
     }
 
-    var dataUrl = triggerCanvasDownload(canvas, filename);
-    var modal = document.getElementById("wa-jpg-modal");
-    var previewImg = document.getElementById("wa-modal-preview");
-    var openLink = document.getElementById("wa-open-link-btn");
-    var copyBtn = document.getElementById("wa-copy-img-btn");
-
-    if (modal && previewImg && openLink) {
-      previewImg.src = dataUrl;
-      openLink.href = WA_HOST + "/?text=" + encodeURIComponent(captionText);
-      modal.style.display = "flex";
-
-      if (copyBtn) {
-        copyBtn.textContent = "📋 Copy Image (Ctrl+V)";
-        copyBtn.onclick = function() {
-          canvas.toBlob(async function(pngBlob) {
-            try {
-              await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
-              copyBtn.textContent = "✅ Image Copied! Paste in WhatsApp";
-            } catch (e) {
-              copyBtn.textContent = "✓ Attach Downloaded JPG in WhatsApp";
-            }
-          }, "image/png");
-        };
-      }
-    } else {
-      window.open(WA_HOST + "/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(captionText), "_blank");
-    }
+    triggerCanvasDownload(canvas, filename);
+    window.open(WA_HOST + "/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(captionText), "_blank");
   }, "image/jpeg", 0.95);
 }
 
@@ -794,8 +761,6 @@ async function renderOpportunities() {
       })
       .filter(function(nfo) { return nfo.dynamicStatus !== "CLOSED"; });
 
-    setElText("home-nfo-count", displayedNFOList.length + " Active & Upcoming NFOs");
-
     nfoGrid.innerHTML = displayedNFOList.map(function(nfo) {
       var msg = encodeURIComponent("Hello Vijora Wealth, I would like details on investing in the *" + nfo.name + "* NFO.");
       return (
@@ -953,67 +918,9 @@ async function downloadAllNcdPoster(isShare) {
   handlePosterExport(canvas, "Vijora_Wealth_High_Yield_NCDs_" + new Date().toISOString().slice(0, 10) + ".jpg", "VIJORA WEALTH (" + ARN_NUMBER + ") — High-Yield Corporate NCDs", !!isShare);
 }
 
-// ==================== 8. SIP & LUMPSUM CALCULATOR ====================
-var calcMode = "sip";
-
-function setCalcMode(mode) {
-  calcMode = mode;
-  var sipBtn = document.getElementById("mode-sip");
-  var lumpBtn = document.getElementById("mode-lumpsum");
-  if (sipBtn) sipBtn.classList.toggle("active", mode === "sip");
-  if (lumpBtn) lumpBtn.classList.toggle("active", mode === "lumpsum");
-  var label = document.getElementById("calc-amount-label");
-  var slider = document.getElementById("calc-amount");
-  if (label && slider) {
-    if (mode === "sip") {
-      label.textContent = "Monthly SIP Amount";
-      slider.min = 500; slider.max = 200000; slider.step = 500; slider.value = 10000;
-    } else {
-      label.textContent = "One-Time Lumpsum Amount";
-      slider.min = 5000; slider.max = 5000000; slider.step = 5000; slider.value = 100000;
-    }
-  }
-  updateCalculator();
-}
-
-function updateCalculator() {
-  var amtEl = document.getElementById("calc-amount");
-  if (!amtEl) return;
-  var amount = parseFloat(amtEl.value);
-  var rate = parseFloat(document.getElementById("calc-rate").value);
-  var years = parseInt(document.getElementById("calc-years").value, 10);
-
-  setElText("calc-amount-display", "₹" + amount.toLocaleString("en-IN"));
-  setElText("calc-rate-display", rate + "%");
-  setElText("calc-years-display", years + " Years");
-
-  var invested = 0, totalValue = 0;
-  if (calcMode === "sip") {
-    var months = years * 12;
-    var monthlyRate = rate / 12 / 100;
-    invested = amount * months;
-    totalValue = amount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
-  } else {
-    invested = amount;
-    totalValue = amount * Math.pow(1 + rate / 100, years);
-  }
-  var gain = totalValue - invested;
-  setElText("calc-invested", "₹" + Math.round(invested).toLocaleString("en-IN"));
-  setElText("calc-gain", "₹" + Math.round(gain).toLocaleString("en-IN"));
-  setElText("calc-total", "₹" + Math.round(totalValue).toLocaleString("en-IN"));
-}
-
-async function exportCalcPoster(isShare) {
-  var amt = document.getElementById("calc-amount-display").textContent;
-  var rate = document.getElementById("calc-rate-display").textContent;
-  var yrs = document.getElementById("calc-years-display").textContent;
-  var inv = document.getElementById("calc-invested").textContent;
-  var gain = document.getElementById("calc-gain").textContent;
-  var tot = document.getElementById("calc-total").textContent;
-  var type = calcMode === "sip" ? "Monthly SIP Plan" : "One-Time Lumpsum Plan";
-
-  var canvas = document.createElement("canvas");
-  canvas.width = 900; canvas.height = 520;
-  var ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#f4f7fb"; ctx.fillRect(0, 
+// ==================== 8. START EVERYTHING ====================
+document.addEventListener("DOMContentLoaded", function() {
+  renderOpportunities();
+  initMutualFunds();
+  loadSchemeDetails("151812");
+});
