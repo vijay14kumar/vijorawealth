@@ -69,7 +69,6 @@
 
   <main class="vw-container main-dashboard">
 
-    <!-- 1. HOME SECTION -->
     <section id="section-home" class="tab-section">
       <div class="hero-banner">
         <div class="hero-content">
@@ -125,7 +124,6 @@
       </div>
     </section>
 
-    <!-- 2. LIVE MF NAV SECTION -->
     <section id="section-mf" class="tab-section" style="display:none;">
       <div class="glass-panel" style="margin-bottom: 20px;">
         <div class="section-header" style="margin-bottom: 14px; padding-bottom: 10px;">
@@ -220,7 +218,6 @@
       </div>
     </section>
 
-    <!-- 3. LATEST NFO SECTION -->
     <section id="section-nfo" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
@@ -242,7 +239,6 @@
       <div id="nfo-grid" class="opportunities-grid"></div>
     </section>
 
-    <!-- 4. HIGH-YIELD NCD SECTION -->
     <section id="section-ncd" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
@@ -264,7 +260,6 @@
       <div id="ncd-grid" class="opportunities-grid"></div>
     </section>
 
-    <!-- 5. CALCULATORS SECTION -->
     <section id="section-calc" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
@@ -341,7 +336,6 @@
     </div>
   </footer>
 
-  <!-- WHATSAPP JPG SHARE MODAL -->
   <div id="wa-jpg-modal" class="vw-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeWaModal()">
     <div class="vw-modal-box">
       <div class="vw-modal-header">
@@ -377,26 +371,25 @@
     </div>
   </div>
 
-  <!-- Bulletproof Tab Switcher (Always Works Even If External Script Fails) -->
   <script>
     function switchSection(tabName) {
       var list = ["home", "mf", "nfo", "ncd", "calc"];
       for (var i = 0; i < list.length; i++) {
         var el = document.getElementById("section-" + list[i]);
         var tab = document.getElementById("tab-" + list[i]);
-        if (el) el.style.display = "none";
-        if (tab) tab.classList.remove("active");
+        if (el) { el.style.display = "none"; }
+        if (tab) { tab.classList.remove("active"); }
       }
       var activeSec = document.getElementById("section-" + tabName);
       var activeTab = document.getElementById("tab-" + tabName);
-      if (activeSec) activeSec.style.display = "block";
-      if (activeTab) activeTab.classList.add("active");
+      if (activeSec) { activeSec.style.display = "block"; }
+      if (activeTab) { activeTab.classList.add("active"); }
       if (tabName === "mf" && typeof currentNavHistory !== "undefined" && currentNavHistory.length === 0 && typeof loadSchemeDetails === "function") {
         loadSchemeDetails("151812");
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   </script>
-  <script src="script.js?v=20261226_bulletproof"></script>
+  <script src="script.js?v=20261226_ok"></script>
 </body>
 </html>
