@@ -9,7 +9,7 @@
   <link href="https://googleapis.com" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <style>
-    /* 2-Column Live MF Dashboard Layout (Matches Screenshot Design) */
+    /* 2-Column Live MF Dashboard Layout */
     .mf-split-grid {
       display: grid;
       grid-template-columns: 1fr 1.35fr;
@@ -115,6 +115,11 @@
       color: var(--emerald);
       font-weight: 800;
     }
+    .header-action-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
@@ -182,7 +187,7 @@
           <span class="badge-nfo">● OPEN & UPCOMING</span>
           <h3>Latest NFOs</h3>
           <p class="feature-highlight" id="home-nfo-count">Active New Fund Offers</p>
-          <p class="feature-desc">Invest at initial ₹10 NAV. Download all active NFOs in a single branded JPG poster with one click.</p>
+          <p class="feature-desc">Invest at initial ₹10 NAV. Download or share all active NFOs in a single branded JPG poster.</p>
           <span class="feature-link">View & Download NFOs →</span>
         </div>
 
@@ -190,7 +195,7 @@
           <span class="badge-ncd">● FIXED INCOME</span>
           <h3>High-Yield NCDs</h3>
           <p class="feature-highlight">Attractive Fixed Coupons</p>
-          <p class="feature-desc">Explore rated secured corporate bonds & non-convertible debentures with monthly/annual payout options.</p>
+          <p class="feature-desc">Explore rated secured corporate bonds & download or share all active NCDs in a single JPG poster.</p>
           <span class="feature-link">Explore NCDs →</span>
         </div>
 
@@ -198,7 +203,7 @@
           <span class="badge-live">● WEALTH PLANNER</span>
           <h3>SIP & Lumpsum Calculators</h3>
           <p class="feature-highlight">Smart Goal Projection</p>
-          <p class="feature-desc">Calculate future wealth with monthly SIP or one-time Lumpsum investment & share plans with clients.</p>
+          <p class="feature-desc">Calculate future wealth with monthly SIP or Lumpsum investment & share plans as JPG on WhatsApp.</p>
           <span class="feature-link">Start Planning →</span>
         </div>
       </div>
@@ -211,7 +216,7 @@
       </div>
     </section>
 
-    <!-- ==================== 2. LIVE MF NAV SECTION (2-COLUMN SPLIT DESIGN) ==================== -->
+    <!-- ==================== 2. LIVE MF NAV SECTION ==================== -->
     <section id="section-mf" class="tab-section" style="display:none;">
       
       <!-- Search Bar Card -->
@@ -247,7 +252,7 @@
           </div>
           <div class="report-actions">
             <button id="download-jpg-btn" class="action-btn-gold">⬇ Download Report (JPG)</button>
-            <button id="whatsapp-share-btn" class="action-btn-green">📲 Share on WhatsApp</button>
+            <button id="whatsapp-share-btn" class="action-btn-green">📲 Share Report (JPG)</button>
           </div>
         </div>
 
@@ -311,7 +316,7 @@
 
     </section>
 
-    <!-- ==================== 3. LATEST NFO SECTION (WITH ONE-CLICK JPG POSTER) ==================== -->
+    <!-- ==================== 3. LATEST NFO SECTION (JPG DOWNLOAD + JPG WHATSAPP SHARE) ==================== -->
     <section id="section-nfo" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
@@ -319,12 +324,12 @@
           <h2>Latest New Fund Offers (NFO)</h2>
           <p class="sub-text" style="margin-top:4px;">Invest in new mutual funds at an initial NAV of ₹10</p>
         </div>
-        <div class="nfo-header-actions">
-          <button id="download-all-nfo-btn" class="action-btn-gold" onclick="downloadAllNfoPoster()">
+        <div class="header-action-group">
+          <button id="download-all-nfo-btn" class="action-btn-gold" onclick="downloadAllNfoPoster(false)">
             ⬇ Download All NFOs (JPG)
           </button>
-          <button class="action-btn-green" onclick="shareAllNfoWhatsApp()">
-            📲 Share List on WhatsApp
+          <button id="share-all-nfo-btn" class="action-btn-green" onclick="downloadAllNfoPoster(true)">
+            📲 Share NFO Poster (JPG)
           </button>
         </div>
       </div>
@@ -332,20 +337,28 @@
       <div id="nfo-grid" class="opportunities-grid"></div>
     </section>
 
-    <!-- ==================== 4. HIGH-YIELD NCD SECTION ==================== -->
+    <!-- ==================== 4. HIGH-YIELD NCD SECTION (JPG DOWNLOAD + JPG WHATSAPP SHARE) ==================== -->
     <section id="section-ncd" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
           <span class="badge-ncd">● FIXED INCOME • BONDS</span>
           <h2>High-Yield Corporate NCD Issues</h2>
+          <p class="sub-text" style="margin-top:4px;">Corporate Bonds with Fixed Coupon Rates & Fixed Tenure</p>
         </div>
-        <p class="sub-text">Corporate Bonds with Fixed Coupon Rates & Fixed Tenure</p>
+        <div class="header-action-group">
+          <button id="download-all-ncd-btn" class="action-btn-gold" onclick="downloadAllNcdPoster(false)">
+            ⬇ Download All NCDs (JPG)
+          </button>
+          <button id="share-all-ncd-btn" class="action-btn-green" onclick="downloadAllNcdPoster(true)">
+            📲 Share NCD Poster (JPG)
+          </button>
+        </div>
       </div>
 
       <div id="ncd-grid" class="opportunities-grid"></div>
     </section>
 
-    <!-- ==================== 5. CALCULATORS SECTION ==================== -->
+    <!-- ==================== 5. CALCULATORS SECTION (JPG DOWNLOAD + JPG WHATSAPP SHARE) ==================== -->
     <section id="section-calc" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
@@ -399,9 +412,14 @@
             <span>TOTAL FUTURE VALUE</span>
             <strong id="calc-total">₹50,45,760</strong>
           </div>
-          <button class="action-btn-green" style="width:100%; margin-top:14px; padding:12px;" onclick="shareCalcOnWhatsApp()">
-            📲 Share Plan on WhatsApp
-          </button>
+          <div class="header-action-group" style="margin-top:14px;">
+            <button class="action-btn-gold" style="flex:1;" onclick="exportCalcPoster(false)">
+              ⬇ Download Plan (JPG)
+            </button>
+            <button class="action-btn-green" style="flex:1;" onclick="exportCalcPoster(true)">
+              📲 Share Plan (JPG)
+            </button>
+          </div>
         </div>
       </div>
     </section>
