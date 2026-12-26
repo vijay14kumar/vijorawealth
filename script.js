@@ -570,7 +570,7 @@ function loadBrandLogo() {
     img.crossOrigin = "anonymous";
     img.onload = function() { resolve(img); };
     img.onerror = function() { resolve(null); };
-    img.src = "./logo.png";
+    img.src = "./logo.svg";
   });
 }
 
@@ -990,7 +990,7 @@ function getSafeLogoImage() {
     var img = new Image();
     img.onload = function() { resolve(img); };
     img.onerror = function() { resolve(null); };
-    img.src = "logo.png";
+    img.src = "logo.svg";
   });
 }
 
