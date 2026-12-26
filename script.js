@@ -1,20 +1,26 @@
-// ==================== 0. TAB SWITCHING ====================
+// ==================== 0. TAB SWITCHING (LIVE MF / NFO / NCD) ====================
 function switchSection(tabName) {
-  var sections = ["home", "mf", "nfo", "ncd", "calc"];
-  for (var i = 0; i < sections.length; i++) {
-    var sec = document.getElementById("section-" + sections[i]);
-    var tab = document.getElementById("tab-" + sections[i]);
-    if (sec) { sec.style.display = "none"; }
-    if (tab) { tab.classList.remove("active"); }
-  }
+  var secMf = document.getElementById("section-mf");
+  var secNfo = document.getElementById("section-nfo");
+  var secNcd = document.getElementById("section-ncd");
+
+  if (secMf) secMf.style.display = "none";
+  if (secNfo) secNfo.style.display = "none";
+  if (secNcd) secNcd.style.display = "none";
+
+  var tabMf = document.getElementById("tab-mf");
+  var tabNfo = document.getElementById("tab-nfo");
+  var tabNcd = document.getElementById("tab-ncd");
+
+  if (tabMf) tabMf.classList.remove("active");
+  if (tabNfo) tabNfo.classList.remove("active");
+  if (tabNcd) tabNcd.classList.remove("active");
+
   var activeSection = document.getElementById("section-" + tabName);
   var activeTab = document.getElementById("tab-" + tabName);
-  if (activeSection) { activeSection.style.display = "block"; }
-  if (activeTab) { activeTab.classList.add("active"); }
-  if (tabName === "mf" && currentNavHistory.length === 0) {
-    loadSchemeDetails("151812");
-  }
-  window.scrollTo({ top: 0, behavior: "smooth" });
+
+  if (activeSection) activeSection.style.display = "block";
+  if (activeTab) activeTab.classList.add("active");
 }
 
 // ==================== 1. CONFIGURATION & STATE ====================
@@ -33,14 +39,23 @@ var displayedNCDList = [];
 
 function setElText(id, text) {
   var el = document.getElementById(id);
-  if (el) { el.textContent = text; }
+  if (el) el.textContent = text;
 }
 
-// ==================== 2. LOAD NAV_DATA.JSON FIRST ====================
+// ==================== 2. INITIALIZE SEARCH (SUPPORTS SHORT KEYS c, n, v, d, a) ====================
 async function initMutualFunds() {
-  var statusEl = document.getElementById("search-status");
+  var statusEl =
+    document.getElementById("search-status") ||
+    Array.from(document.querySelectorAll("p, div, span")).find(function(el) {
+      return (
+        el.children.length === 0 &&
+        (el.textContent.indexOf("Search Ready") !== -1 ||
+          el.textContent.indexOf("Loading All India") !== -1)
+      );
+    });
+
   if (statusEl) {
-    statusEl.textContent = "⏳ Loading schemes from nav_data.json...";
+    statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
     statusEl.style.color = "#d97706";
   }
 
@@ -48,26 +63,47 @@ async function initMutualFunds() {
 
   if (allSchemes.length > 0) {
     if (statusEl) {
-      statusEl.textContent = "✓ Instant Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes from nav_data.json)";
+      statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
       statusEl.style.color = "#059669";
     }
     return;
   }
 
   try {
-    var res = await fetch(MF_HOST);
-    if (res.ok) {
-      var data = await res.json();
-      if (Array.isArray(data) && data.length > 1000) {
-        mergeSchemeLists(data);
+    var saved = localStorage.getItem("vw_master_schemes_v5");
+    if (saved) {
+      var parsed = JSON.parse(saved);
+      if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
+        mergeSchemeLists(parsed.data);
         if (statusEl) {
-          statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes)";
+          statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
           statusEl.style.color = "#059669";
         }
         return;
       }
     }
   } catch (e) {}
+
+  for (var i = 1; i <= 2; i++) {
+    try {
+      var res = await fetch(MF_HOST);
+      if (!res.ok) throw new Error("Fetch failed");
+      var data = await res.json();
+      if (Array.isArray(data) && data.length > 5000) {
+        mergeSchemeLists(data);
+        if (statusEl) {
+          statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
+          statusEl.style.color = "#059669";
+        }
+        try {
+          localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data: data }));
+        } catch (e) {}
+        return;
+      }
+    } catch (e) {
+      await new Promise(function(r) { setTimeout(r, 1000); });
+    }
+  }
 
   if (statusEl) {
     statusEl.textContent = "✓ Live Search Ready! Type the fund name.";
@@ -76,47 +112,41 @@ async function initMutualFunds() {
 }
 
 async function loadLocalBackupJson() {
-  var paths = ["./nav_data.json", "nav_data.json"];
-  for (var p = 0; p < paths.length; p++) {
-    try {
-      var res = await fetch(paths[p] + "?t=" + Date.now());
-      if (!res.ok) { continue; }
-      var json = await res.json();
-      if (!json) { continue; }
+  try {
+    var res = await fetch("./nav_data.json?v=" + new Date().toISOString().slice(0, 10));
+    if (!res.ok) return;
+    var json = await res.json();
+    if (!json) return;
 
-      var existingCodes = new Set(allSchemes.map(function(s) { return String(s.schemeCode); }));
+    var existingCodes = new Set(allSchemes.map(function(s) { return String(s.schemeCode); }));
 
-      if (Array.isArray(json)) {
-        for (var i = 0; i < json.length; i++) {
-          var item = json[i];
-          var code = String(item.c || item.schemeCode || item.code || item.scheme_code || "");
-          var name = item.n || item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name) || "";
-          if (code) {
-            localNavMap[code] = item;
-            if (name && !existingCodes.has(code)) {
-              existingCodes.add(code);
-              allSchemes.push({ schemeCode: code, schemeName: name });
-            }
+    if (Array.isArray(json)) {
+      json.forEach(function(item) {
+        var code = String(item.c || item.schemeCode || item.code || item.scheme_code || "");
+        var name = item.n || item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
+        if (code) {
+          localNavMap[code] = item;
+          if (name && !existingCodes.has(code)) {
+            existingCodes.add(code);
+            allSchemes.push({ schemeCode: code, schemeName: name });
           }
         }
-      } else if (typeof json === "object") {
-        var source = json.schemes || json.data || json;
-        var keys = Object.keys(source);
-        for (var k = 0; k < keys.length; k++) {
-          var key = keys[k];
-          var val = source[key];
-          if (!val || typeof val !== "object") { continue; }
-          var c = String(val.c || val.schemeCode || val.code || key);
-          var n = val.n || val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name) || "";
-          localNavMap[c] = val;
-          if (n && !existingCodes.has(c)) {
-            existingCodes.add(c);
-            allSchemes.push({ schemeCode: c, schemeName: n });
-          }
+      });
+    } else if (typeof json === "object") {
+      var source = json.schemes || json.data || json;
+      Object.keys(source).forEach(function(k) {
+        var val = source[k];
+        var code = String(val.c || val.schemeCode || val.code || k);
+        var name = val.n || val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name);
+        localNavMap[code] = val;
+        if (name && !existingCodes.has(code)) {
+          existingCodes.add(code);
+          allSchemes.push({ schemeCode: code, schemeName: name });
         }
-      }
-      if (allSchemes.length > 0) { return; }
-    } catch (e) {}
+      });
+    }
+  } catch (e) {
+    console.warn("Local nav_data.json load error:", e);
   }
 }
 
@@ -124,16 +154,16 @@ function mergeSchemeLists(apiList) {
   var existingCodes = new Set(allSchemes.map(function(s) { return String(s.schemeCode); }));
   for (var i = 0; i < apiList.length; i++) {
     var item = apiList[i];
-    var code = String(item.c || item.schemeCode || "");
-    var name = item.n || item.schemeName || "";
-    if (code && name && !existingCodes.has(code)) {
+    var code = String(item.c || item.schemeCode);
+    var name = item.n || item.schemeName;
+    if (!existingCodes.has(code) && name) {
       existingCodes.add(code);
       allSchemes.push({ schemeCode: code, schemeName: name });
     }
   }
 }
 
-// ==================== 3. INSTANT SEARCH FROM NAV_DATA.JSON ====================
+// ==================== 3. SEARCH LOGIC ====================
 var searchTimeout = null;
 var searchInput = document.getElementById("fund-search");
 var dropdown = document.getElementById("search-results");
@@ -151,10 +181,12 @@ if (searchInput && dropdown) {
     var words = query.toLowerCase().split(/\s+/);
 
     if (allSchemes.length > 0) {
-      var matches = allSchemes.filter(function(s) {
-        var lower = s.schemeName.toLowerCase();
-        return words.every(function(w) { return lower.indexOf(w) !== -1; });
-      }).slice(0, 60);
+      var matches = allSchemes
+        .filter(function(s) {
+          var lower = s.schemeName.toLowerCase();
+          return words.every(function(w) { return lower.indexOf(w) !== -1; });
+        })
+        .slice(0, 60);
       renderSearchDropdown(matches);
       return;
     }
@@ -166,38 +198,43 @@ if (searchInput && dropdown) {
       try {
         var res = await fetch(MF_HOST + "/search?q=" + encodeURIComponent(query));
         var apiMatches = await res.json();
+        if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
+          var res2 = await fetch(MF_HOST + "/search?q=" + encodeURIComponent(words[0]));
+          var broad = await res2.json();
+          apiMatches = broad.filter(function(s) {
+            var lower = s.schemeName.toLowerCase();
+            return words.every(function(w) { return lower.indexOf(w) !== -1; });
+          });
+        }
         renderSearchDropdown((apiMatches || []).slice(0, 60));
       } catch (err) {
-        dropdown.innerHTML = '<div class="search-item">⚠ Server slow, please try again</div>';
+        dropdown.innerHTML = '<div class="search-item">⚠ Server is slightly slow, please try again in 2 seconds</div>';
       }
     }, 250);
   });
 }
 
 function renderSearchDropdown(list) {
-  if (!dropdown) { return; }
+  if (!dropdown) return;
   if (!list || list.length === 0) {
-    dropdown.innerHTML = '<div class="search-item">No scheme found — please check spelling</div>';
+    dropdown.innerHTML = '<div class="search-item">No scheme found — please check the spelling</div>';
   } else {
-    var html = "";
-    for (var i = 0; i < list.length; i++) {
-      var m = list[i];
-      html += '<div class="search-item" onclick="selectScheme(\'' + m.schemeCode + '\')">' + m.schemeName + '</div>';
-    }
-    dropdown.innerHTML = html;
+    dropdown.innerHTML = list
+      .map(function(m) {
+        return '<div class="search-item" onclick="selectScheme(\'' + m.schemeCode + '\')">' + m.schemeName + '</div>';
+      })
+      .join("");
   }
   dropdown.style.display = "block";
 }
 
 document.addEventListener("click", function(e) {
-  if (dropdown && !e.target.closest(".search-wrapper")) {
-    dropdown.style.display = "none";
-  }
+  if (dropdown && !e.target.closest(".search-wrapper")) dropdown.style.display = "none";
 });
 
 function selectScheme(code) {
-  if (dropdown) { dropdown.style.display = "none"; }
-  if (searchInput) { searchInput.value = ""; }
+  if (dropdown) dropdown.style.display = "none";
+  if (searchInput) searchInput.value = "";
   loadSchemeDetails(code);
 }
 
@@ -205,12 +242,12 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
-// ==================== 4. LOAD SCHEME DETAILS (JSON FIRST + LIVE CHART) ====================
+// ==================== 4. LOAD SCHEME DETAILS ====================
 async function loadSchemeDetails(code) {
   code = String(code);
 
   var reportBox = document.getElementById("scheme-report-area");
-  if (reportBox) { reportBox.style.display = "block"; }
+  if (reportBox) reportBox.style.display = "block";
 
   if (schemeCache[code]) {
     applySchemeData(schemeCache[code]);
@@ -218,49 +255,56 @@ async function loadSchemeDetails(code) {
   }
 
   var matchedScheme = allSchemes.find(function(s) { return String(s.schemeCode) === code; });
-  var localItem = localNavMap[code];
+  setElText("scheme-name", matchedScheme ? matchedScheme.schemeName : "Loading scheme data...");
+  setElText("latest-nav", "Loading…");
 
-  var initialName = (localItem && (localItem.n || localItem.schemeName)) || (matchedScheme && matchedScheme.schemeName) || "Loading scheme data...";
-  var initialAmc = (localItem && (localItem.a || localItem.amc)) || "AMFI Verified";
-  setElText("scheme-name", initialName);
-  setElText("scheme-meta", initialAmc + " · Scheme Code: " + code);
-
-  if (localItem) {
-    var navVal = parseFloat(localItem.v || localItem.nav || localItem.latest_nav);
-    var navDate = localItem.d || localItem.date || localItem.nav_date || "Latest AMFI";
-    if (!isNaN(navVal) && navVal > 0) {
-      setElText("latest-nav", "₹" + navVal.toFixed(4));
-      setElText("nav-date", "As on " + navDate + " (nav_data.json)");
-    } else {
-      setElText("latest-nav", "Fetching NAV…");
-      setElText("nav-date", "As on " + navDate);
-    }
-    if (Array.isArray(localItem.data) && localItem.data.length > 5) {
-      schemeCache[code] = localItem;
-      applySchemeData(localItem);
-      return;
-    }
-  } else {
-    setElText("latest-nav", "Loading…");
+  if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
+    schemeCache[code] = localNavMap[code];
+    applySchemeData(localNavMap[code]);
+    return;
   }
+
+  var fallbackTimer = setTimeout(function() {
+    if (localNavMap[code]) {
+      var item = localNavMap[code];
+      var navVal = parseFloat(item.v || item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
+      var navDate = item.d || item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
+      var sCat = item.category || item.scheme_category || (item.meta && item.meta.scheme_category) || "Mutual Fund";
+      var sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
+
+      if (!isNaN(navVal) && navVal > 0) {
+        setElText("scheme-meta", sCat + " · " + sAmc);
+        setElText("latest-nav", "₹" + navVal.toFixed(4));
+        setElText("nav-date", "As on " + navDate + " (GitHub Cache)");
+      }
+    }
+  }, 2500);
 
   for (var attempt = 1; attempt <= 3; attempt++) {
     try {
       var controller = new AbortController();
-      var timer = setTimeout(function() { controller.abort(); }, 20000);
+      var timer = setTimeout(function() { controller.abort(); }, 25000);
       var res = await fetch(MF_HOST + "/" + code, { signal: controller.signal });
       clearTimeout(timer);
 
-      if (!res.ok) { throw new Error("Server busy"); }
+      if (!res.ok) throw new Error("Server busy");
       var json = await res.json();
-      if (!json || !json.data || json.data.length === 0) { return; }
+      clearTimeout(fallbackTimer);
+
+      if (!json || !json.data || json.data.length === 0) return;
 
       schemeCache[code] = json;
       applySchemeData(json);
       return;
     } catch (e) {
       if (attempt < 3) {
-        await new Promise(function(r) { setTimeout(r, 1200); });
+        await new Promise(function(r) { setTimeout(r, 1500); });
+      } else {
+        clearTimeout(fallbackTimer);
+        if (!localNavMap[code]) {
+          setElText("latest-nav", "Slow API");
+          setElText("nav-date", "Click fund again to retry");
+        }
       }
     }
   }
@@ -283,9 +327,9 @@ function applySchemeData(json) {
     .filter(function(d) { return !isNaN(d.nav); })
     .reverse();
 
-  document.querySelectorAll(".range-btn[data-range]").forEach(function(b) { b.classList.remove("active"); });
+  document.querySelectorAll(".range-btn").forEach(function(b) { b.classList.remove("active"); });
   var defaultBtn = document.querySelector('.range-btn[data-range="1Y"]');
-  if (defaultBtn) { defaultBtn.classList.add("active"); }
+  if (defaultBtn) defaultBtn.classList.add("active");
 
   calculateMetrics();
   renderSvgGraph("1Y");
@@ -296,17 +340,15 @@ function getNavDaysAgo(days) {
   var targetTime = latest.dateObj.getTime() - days * 24 * 60 * 60 * 1000;
   var closest = currentNavHistory[0];
   for (var i = 0; i < currentNavHistory.length; i++) {
-    if (currentNavHistory[i].dateObj.getTime() <= targetTime) {
-      closest = currentNavHistory[i];
-    } else {
-      break;
-    }
+    var item = currentNavHistory[i];
+    if (item.dateObj.getTime() <= targetTime) closest = item;
+    else break;
   }
   return closest;
 }
 
 function formatPct(val) {
-  if (val === null || isNaN(val)) { return "—"; }
+  if (val === null || isNaN(val)) return "—";
   var sign = val >= 0 ? "+" : "";
   return sign + val.toFixed(2) + "%";
 }
@@ -319,16 +361,6 @@ function calculateMetrics() {
   setElText("nav-date", "As on " + latest.dateStr);
   setElText("inception-date", "Since " + first.dateStr);
 
-  var prev = currentNavHistory.length > 1 ? currentNavHistory[currentNavHistory.length - 2] : latest;
-  var diff = latest.nav - prev.nav;
-  var diffPct = prev.nav ? (diff / prev.nav) * 100 : 0;
-  var changePill = document.getElementById("daily-change-pill");
-  if (changePill) {
-    var sign = diff >= 0 ? "+" : "";
-    changePill.textContent = (diff >= 0 ? "↗ " : "↘ ") + sign + "₹" + diff.toFixed(3) + " (" + sign + diffPct.toFixed(2) + "%)";
-    changePill.classList.toggle("neg", diff < 0);
-  }
-
   var oneYearAgoTime = latest.dateObj.getTime() - 365 * 24 * 60 * 60 * 1000;
   var last1YData = currentNavHistory.filter(function(d) { return d.dateObj.getTime() >= oneYearAgoTime; });
   var navs1Y = (last1YData.length > 0 ? last1YData : currentNavHistory).map(function(d) { return d.nav; });
@@ -336,7 +368,7 @@ function calculateMetrics() {
 
   function calcAbs(days) {
     var old = getNavDaysAgo(days);
-    if (latest.dateObj.getTime() - old.dateObj.getTime() < days * 0.8 * 86400000) { return null; }
+    if (latest.dateObj.getTime() - old.dateObj.getTime() < days * 0.8 * 86400000) return null;
     return ((latest.nav - old.nav) / old.nav) * 100;
   }
 
@@ -344,7 +376,7 @@ function calculateMetrics() {
     var days = years * 365.25;
     var old = getNavDaysAgo(days);
     var actualYears = (latest.dateObj - old.dateObj) / (365.25 * 86400000);
-    if (actualYears < years * 0.85) { return null; }
+    if (actualYears < years * 0.85) return null;
     return (Math.pow(latest.nav / old.nav, 1 / actualYears) - 1) * 100;
   }
 
@@ -368,7 +400,7 @@ function calculateMetrics() {
 
   function setLump(id, ret, isCagr, yrs) {
     var el = document.getElementById(id);
-    if (!el) { return; }
+    if (!el) return;
     if (ret === null) { el.textContent = "—"; return; }
     var val = isCagr ? 100000 * Math.pow(1 + ret / 100, yrs) : 100000 * (1 + ret / 100);
     el.textContent = "₹" + Math.round(val).toLocaleString("en-IN");
@@ -378,10 +410,10 @@ function calculateMetrics() {
   setLump("lump-5y", r5y, true, 5);
 }
 
-// ==================== 5. INTERACTIVE SVG GRAPH ====================
-document.querySelectorAll(".range-btn[data-range]").forEach(function(btn) {
+// ==================== 5. BUILT-IN INTERACTIVE SVG GRAPH ====================
+document.querySelectorAll(".range-btn").forEach(function(btn) {
   btn.addEventListener("click", function() {
-    document.querySelectorAll(".range-btn[data-range]").forEach(function(b) { b.classList.remove("active"); });
+    document.querySelectorAll(".range-btn").forEach(function(b) { b.classList.remove("active"); });
     btn.classList.add("active");
     renderSvgGraph(btn.dataset.range);
   });
@@ -390,14 +422,11 @@ document.querySelectorAll(".range-btn[data-range]").forEach(function(btn) {
 function renderSvgGraph(range) {
   var container = document.getElementById("svg-chart-box");
   var labelEl = document.getElementById("chart-range-label");
-  if (!container || currentNavHistory.length === 0) { return; }
+  if (!container || currentNavHistory.length === 0) return;
 
   var latest = currentNavHistory[currentNavHistory.length - 1];
   var days = 365;
   var titleText = "NAV Growth Graph (1 Year)";
-  if (range === "1M") { days = 30; titleText = "NAV Growth Graph (1 Month)"; }
-  if (range === "3M") { days = 90; titleText = "NAV Growth Graph (3 Months)"; }
-  if (range === "6M") { days = 180; titleText = "NAV Growth Graph (6 Months)"; }
   if (range === "3Y") { days = 365 * 3; titleText = "NAV Growth Graph (3 Years)"; }
   if (range === "5Y") { days = 365 * 5; titleText = "NAV Growth Graph (5 Years)"; }
   if (range === "MAX") { days = 365 * 50; titleText = "NAV Growth Graph (Since Inception)"; }
@@ -407,7 +436,7 @@ function renderSvgGraph(range) {
     ? currentNavHistory
     : currentNavHistory.filter(function(d) { return d.dateObj.getTime() >= cutoff; });
 
-  if (data.length < 2) { data = currentNavHistory; }
+  if (data.length < 2) data = currentNavHistory;
 
   if (data.length > 140) {
     var step = Math.ceil(data.length / 140);
@@ -418,13 +447,13 @@ function renderSvgGraph(range) {
   var endItem = data[data.length - 1];
   var periodChange = ((endItem.nav - startItem.nav) / startItem.nav) * 100;
   var sign = periodChange >= 0 ? "+" : "";
-  var pctColor = periodChange >= 0 ? "#059669" : "#dc2626";
+  var color = periodChange >= 0 ? "#059669" : "#dc2626";
   if (labelEl) {
-    labelEl.innerHTML = titleText + ' &nbsp;•&nbsp; <span style="color:' + pctColor + '">' + sign + periodChange.toFixed(2) + '%</span>';
+    labelEl.innerHTML = titleText + ' &nbsp;•&nbsp; <span style="color:' + color + '">' + sign + periodChange.toFixed(2) + '%</span>';
   }
 
-  var W = 900, H = 220;
-  var padL = 58, padR = 18, padT = 18, padB = 30;
+  var W = 900, H = 250;
+  var padL = 58, padR = 18, padT = 18, padB = 32;
   var chartW = W - padL - padR;
   var chartH = H - padT - padB;
 
@@ -443,6 +472,7 @@ function renderSvgGraph(range) {
   var lastP = points[points.length - 1];
   var firstP = points[0];
   var areaPath = linePath + " L" + lastP.x.toFixed(1) + "," + (padT + chartH) + " L" + firstP.x.toFixed(1) + "," + (padT + chartH) + " Z";
+
   var midNav = (minNav + maxNav) / 2;
   var midIdx = Math.floor(data.length / 2);
 
@@ -467,7 +497,38 @@ function renderSvgGraph(range) {
     '</svg>';
 }
 
-// ==================== 6. JPG POSTER EXPORT & WHATSAPP SHARE ====================
+// ==================== 6. LOGO LOADER + JPG POSTER EXPORT & WHATSAPP SHARE ====================
+function loadBrandLogo() {
+  return new Promise(function(resolve) {
+    var domLogo = document.querySelector('img[src*="logo" i], .logo img, nav img, header img');
+    if (domLogo && domLogo.complete && domLogo.naturalWidth > 0) {
+      resolve(domLogo);
+      return;
+    }
+    var img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = function() { resolve(img); };
+    img.onerror = function() { resolve(null); };
+    img.src = "./logo.png";
+  });
+}
+
+function drawLogoOnCanvas(ctx, logoImg, x, y, size) {
+  if (logoImg) {
+    ctx.drawImage(logoImg, x, y, size, size);
+  } else {
+    ctx.fillStyle = "#d4af37";
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("VW", x + size / 2, y + size / 2 + 8);
+    ctx.textAlign = "left";
+  }
+}
+
 function triggerCanvasDownload(canvas, filename) {
   var dataUrl = canvas.toDataURL("image/jpeg", 0.95);
   var link = document.createElement("a");
@@ -479,20 +540,15 @@ function triggerCanvasDownload(canvas, filename) {
   return dataUrl;
 }
 
-function closeWaModal() {
-  var modal = document.getElementById("wa-jpg-modal");
-  if (modal) { modal.style.display = "none"; }
-}
-
 async function handlePosterExport(canvas, filename, captionText, isShare) {
-  if (!canvas) { return; }
+  if (!canvas) return;
   if (!isShare) {
     triggerCanvasDownload(canvas, filename);
     return;
   }
 
   canvas.toBlob(async function(blob) {
-    if (!blob) { return; }
+    if (!blob) return;
     var file = new File([blob], filename, { type: "image/jpeg" });
 
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -500,67 +556,16 @@ async function handlePosterExport(canvas, filename, captionText, isShare) {
         await navigator.share({ files: [file], title: "Vijora Wealth", text: captionText });
         return;
       } catch (err) {
-        if (err.name === "AbortError") { return; }
+        if (err.name === "AbortError") return;
       }
     }
 
-    var dataUrl = triggerCanvasDownload(canvas, filename);
-    var modal = document.getElementById("wa-jpg-modal");
-    var previewImg = document.getElementById("wa-modal-preview");
-    var openLink = document.getElementById("wa-open-link-btn");
-    var copyBtn = document.getElementById("wa-copy-img-btn");
-
-    if (modal && previewImg && openLink) {
-      previewImg.src = dataUrl;
-      openLink.href = WA_HOST + "/?text=" + encodeURIComponent(captionText);
-      modal.style.display = "flex";
-
-      if (copyBtn) {
-        copyBtn.textContent = "📋 Copy Image (Ctrl+V)";
-        copyBtn.onclick = function() {
-          canvas.toBlob(async function(pngBlob) {
-            try {
-              await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
-              copyBtn.textContent = "✅ Image Copied! Paste in WhatsApp";
-            } catch (e) {
-              copyBtn.textContent = "✓ Attach Downloaded JPG in WhatsApp";
-            }
-          }, "image/png");
-        };
-      }
-    }
+    triggerCanvasDownload(canvas, filename);
+    window.open(WA_HOST + "/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(captionText), "_blank");
   }, "image/jpeg", 0.95);
 }
 
-function drawBrandShieldOnCanvas(ctx, x, y, size) {
-  var s = size / 88;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(s, s);
-  ctx.beginPath();
-  ctx.moveTo(12, 14);
-  ctx.quadraticCurveTo(44, 6, 76, 14);
-  ctx.lineTo(76, 46);
-  ctx.bezierCurveTo(76, 66, 60, 79, 44, 87);
-  ctx.bezierCurveTo(28, 79, 12, 66, 12, 46);
-  ctx.closePath();
-  ctx.fillStyle = "#0A192F";
-  ctx.fill();
-  ctx.lineWidth = 3.5;
-  ctx.strokeStyle = "#D4AF37";
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(22, 31); ctx.lineTo(34, 62); ctx.lineTo(44, 35); ctx.lineTo(54, 62); ctx.lineTo(66, 31);
-  ctx.lineWidth = 4.6; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#D4AF37"; ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(29, 31); ctx.lineTo(39, 55); ctx.lineTo(44, 42); ctx.lineTo(49, 55); ctx.lineTo(59, 31);
-  ctx.lineWidth = 1.5; ctx.strokeStyle = "#FFFFFF"; ctx.stroke();
-  ctx.restore();
-}
-
-function buildMfReportCanvas() {
+async function buildMfReportCanvas() {
   var name = document.getElementById("scheme-name").textContent;
   var meta = document.getElementById("scheme-meta").textContent;
   var nav = document.getElementById("latest-nav").textContent;
@@ -572,30 +577,32 @@ function buildMfReportCanvas() {
 
   var canvas = document.createElement("canvas");
   canvas.width = 900;
-  canvas.height = 540;
+  canvas.height = 520;
   var ctx = canvas.getContext("2d");
 
   ctx.fillStyle = "#f4f7fb";
-  ctx.fillRect(0, 0, 900, 540);
+  ctx.fillRect(0, 0, 900, 520);
   ctx.fillStyle = "#0b192c";
-  ctx.fillRect(0, 0, 900, 108);
+  ctx.fillRect(0, 0, 900, 105);
   ctx.fillStyle = "#d4af37";
-  ctx.fillRect(0, 108, 900, 5);
-  drawBrandShieldOnCanvas(ctx, 36, 16, 74);
+  ctx.fillRect(0, 105, 900, 5);
+
+  var logoImg = await loadBrandLogo();
+  drawLogoOnCanvas(ctx, logoImg, 40, 18, 68);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 30px Georgia, serif";
-  ctx.fillText("VIJORA WEALTH", 124, 52);
+  ctx.font = "bold 30px sans-serif";
+  ctx.fillText("VIJORA WEALTH", 122, 52);
   ctx.fillStyle = "#d4af37";
-  ctx.font = "bold 13px sans-serif";
-  ctx.fillText("YOUR WEALTH, OUR COMMITMENT  |  MUTUAL FUND FACT SHEET", 124, 80);
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("YOUR WEALTH, OUR COMMITMENT.  |  MUTUAL FUND FACT SHEET", 122, 80);
 
   ctx.fillStyle = "#0b192c";
-  ctx.font = "bold 23px sans-serif";
-  ctx.fillText(name.slice(0, 58), 40, 156);
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText(name.slice(0, 58), 40, 155);
   ctx.fillStyle = "#64748b";
-  ctx.font = "15px sans-serif";
-  ctx.fillText(meta.slice(0, 82), 40, 182);
+  ctx.font = "16px sans-serif";
+  ctx.fillText(meta, 40, 182);
 
   function drawBox(x, y, w, h, title, val) {
     ctx.fillStyle = "#ffffff";
@@ -603,48 +610,48 @@ function buildMfReportCanvas() {
     ctx.strokeStyle = "#cbd5e1";
     ctx.strokeRect(x, y, w, h);
     ctx.fillStyle = "#64748b";
-    ctx.font = "14px sans-serif";
+    ctx.font = "15px sans-serif";
     ctx.fillText(title, x + 18, y + 32);
     ctx.fillStyle = "#059669";
     ctx.font = "bold 24px sans-serif";
     ctx.fillText(val, x + 18, y + 70);
   }
 
-  drawBox(40, 212, 260, 100, "Latest NAV (" + navDate + ")", nav);
-  drawBox(320, 212, 260, 100, "1 Year Return", r1y);
-  drawBox(600, 212, 260, 100, "Since Inception", rMax);
-  drawBox(40, 330, 400, 95, "3 Years CAGR Return", r3y);
-  drawBox(460, 330, 400, 95, "5 Years CAGR Return", r5y);
+  drawBox(40, 215, 260, 100, "Latest NAV (" + navDate + ")", nav);
+  drawBox(320, 215, 260, 100, "1 Year Return", r1y);
+  drawBox(600, 215, 260, 100, "Since Inception", rMax);
+  drawBox(40, 335, 400, 95, "3 Years CAGR Return", r3y);
+  drawBox(460, 335, 400, 95, "5 Years CAGR Return", r5y);
 
   ctx.fillStyle = "#0b192c";
-  ctx.fillRect(0, 465, 900, 75);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 14px sans-serif";
-  ctx.fillText("Vijora Wealth (" + ARN_NUMBER + ")  |  📞 +91 96088 88804  |  ✉ " + CONTACT_EMAIL, 40, 496);
-  ctx.fillStyle = "#d4af37";
-  ctx.font = "12px sans-serif";
-  ctx.fillText("Mutual Fund investments are subject to market risks. Read all scheme related documents carefully.", 40, 520);
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText("Contact Vijora Wealth (" + ARN_NUMBER + ") for SIP, Lumpsum, NFO & NCD Advisory  |  vijorawealth.com", 40, 480);
 
   return { canvas: canvas, name: name };
 }
 
 var downloadBtn = document.getElementById("download-jpg-btn");
 if (downloadBtn) {
-  downloadBtn.addEventListener("click", function() {
-    var res = buildMfReportCanvas();
+  downloadBtn.addEventListener("click", async function() {
+    var res = await buildMfReportCanvas();
     handlePosterExport(res.canvas, res.name.replace(/[^a-z0-9]/gi, "_") + "_VijoraWealth.jpg", "", false);
   });
 }
 
 var waShareBtn = document.getElementById("whatsapp-share-btn");
 if (waShareBtn) {
-  waShareBtn.addEventListener("click", function() {
-    var res = buildMfReportCanvas();
-    handlePosterExport(res.canvas, res.name.replace(/[^a-z0-9]/gi, "_") + "_VijoraWealth.jpg", "Vijora Wealth (" + ARN_NUMBER + ") - " + res.name, true);
+  waShareBtn.addEventListener("click", async function() {
+    var res = await buildMfReportCanvas();
+    handlePosterExport(
+      res.canvas,
+      res.name.replace(/[^a-z0-9]/gi, "_") + "_VijoraWealth.jpg",
+      "Vijora Wealth (" + ARN_NUMBER + ") - " + res.name,
+      true
+    );
   });
 }
 
-// ==================== 7. NFO & NCD DATA + RENDERING ====================
+// ==================== 7. NFO & NCD DATA + ALL-IN-ONE JPG POSTERS ====================
 var activeNFOs = [
   { amc: "HDFC Mutual Fund", name: "HDFC BSE Capital Markets ETF", category: "Sectoral / Capital Markets ETF", openDate: "24 Dec 2026", closeDate: "04 Jan 2027", allotmentDate: "11 Jan 2027", minInvest: "₹500", status: "● Live NFO" },
   { amc: "Motilal Oswal Mutual Fund", name: "Motilal Oswal Nifty Energy Index Fund", category: "Thematic Index Fund", openDate: "22 Dec 2026", closeDate: "31 Dec 2026", allotmentDate: "07 Jan 2027", minInvest: "₹500 (SIP/Lumpsum)", status: "● Live NFO" },
@@ -664,10 +671,11 @@ var fallbackNCDs = [
 async function fetchManualNCDs() {
   try {
     var res = await fetch("./ncds.json?t=" + Date.now());
-    if (!res.ok) { return fallbackNCDs; }
+    if (!res.ok) return fallbackNCDs;
+
     var json = await res.json();
     var customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
-    if (customList.length === 0) { return fallbackNCDs; }
+    if (customList.length === 0) return fallbackNCDs;
 
     return customList.map(function(item) {
       return {
@@ -688,45 +696,67 @@ async function fetchManualNCDs() {
   }
 }
 
+function injectPosterButtons(gridEl, type) {
+  if (!gridEl || !gridEl.parentElement) return;
+  var barId = "poster-bar-" + type;
+  if (document.getElementById(barId)) return;
+
+  var bar = document.createElement("div");
+  bar.id = barId;
+  bar.style.cssText = "display:flex; gap:10px; flex-wrap:wrap; margin:12px 0 18px 0;";
+
+  var label = type === "nfo" ? "All NFOs (JPG)" : "All NCDs (JPG)";
+  var fnName = type === "nfo" ? "downloadAllNfoPoster" : "downloadAllNcdPoster";
+
+  bar.innerHTML =
+    '<button type="button" onclick="' + fnName + '(false)" style="background:linear-gradient(135deg,#f3d97c,#d4af37);color:#0b192c;border:none;padding:10px 16px;border-radius:10px;font-weight:800;cursor:pointer;font-size:0.88rem;">⬇ Download ' + label + '</button>' +
+    '<button type="button" onclick="' + fnName + '(true)" style="background:#16a34a;color:#ffffff;border:none;padding:10px 16px;border-radius:10px;font-weight:800;cursor:pointer;font-size:0.88rem;">📲 Share ' + label + ' on WhatsApp</button>';
+
+  gridEl.parentElement.insertBefore(bar, gridEl);
+}
+
 async function renderOpportunities() {
   var nfoGrid = document.getElementById("nfo-grid");
   var ncdGrid = document.getElementById("ncd-grid");
 
   if (nfoGrid) {
+    injectPosterButtons(nfoGrid, "nfo");
+
     var nfoSource = activeNFOs;
     try {
       var nfoRes = await fetch("./nfos.json?t=" + Date.now());
       if (nfoRes.ok) {
         var nfoJson = await nfoRes.json();
         var fetchedList = Array.isArray(nfoJson) ? nfoJson : (nfoJson.nfos || []);
-        if (fetchedList.length > 0) { nfoSource = fetchedList; }
+        if (fetchedList.length > 0) nfoSource = fetchedList;
       }
     } catch (e) {}
 
     var today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    displayedNFOList = nfoSource.map(function(nfo) {
-      var open = new Date(nfo.openDate);
-      var close = new Date(nfo.closeDate);
-      open.setHours(0, 0, 0, 0);
-      close.setHours(23, 59, 59, 999);
+    displayedNFOList = nfoSource
+      .map(function(nfo) {
+        var open = new Date(nfo.openDate);
+        var close = new Date(nfo.closeDate);
+        open.setHours(0, 0, 0, 0);
+        close.setHours(23, 59, 59, 999);
 
-      var dynamicStatus = nfo.status || "● Live NFO";
-      if (!isNaN(open) && !isNaN(close)) {
-        if (today < open) { dynamicStatus = "● Upcoming NFO"; }
-        else if (today.toDateString() === close.toDateString()) { dynamicStatus = "● Closing Today"; }
-        else if (today >= open && today <= close) { dynamicStatus = "● Live NFO"; }
-        else { dynamicStatus = "CLOSED"; }
-      }
-      return Object.assign({}, nfo, { dynamicStatus: dynamicStatus });
-    }).filter(function(nfo) { return nfo.dynamicStatus !== "CLOSED"; });
-
-    setElText("home-nfo-count", displayedNFOList.length + " Active & Upcoming NFOs");
+        var dynamicStatus = nfo.status || "● Live NFO";
+        if (!isNaN(open) && !isNaN(close)) {
+          if (today < open) dynamicStatus = "● Upcoming NFO";
+          else if (today.toDateString() === close.toDateString()) dynamicStatus = "● Closing Today";
+          else if (today >= open && today <= close) dynamicStatus = "● Live NFO";
+          else dynamicStatus = "CLOSED";
+        }
+        return Object.assign({}, nfo, { dynamicStatus: dynamicStatus });
+      })
+      .filter(function(nfo) { return nfo.dynamicStatus !== "CLOSED"; });
 
     nfoGrid.innerHTML = displayedNFOList.map(function(nfo) {
       var msg = encodeURIComponent("Hello Vijora Wealth, I would like details on investing in the *" + nfo.name + "* NFO.");
-      return '<div class="opp-card"><div>' +
+      return (
+        '<div class="opp-card"><div>' +
         '<div class="opp-top"><span class="opp-tag">' + nfo.category + '</span><span class="opp-status">' + nfo.dynamicStatus + '</span></div>' +
         '<h3 class="opp-title">' + nfo.name + '</h3>' +
         '<div class="opp-metrics">' +
@@ -736,15 +766,21 @@ async function renderOpportunities() {
         '<div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>' +
         '<div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>' + nfo.amc + '</strong></div>' +
         '</div></div>' +
-        '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Apply / Details on WhatsApp</a></div>';
+        '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Apply / Details on WhatsApp</a></div>'
+      );
     }).join("");
   }
 
   if (ncdGrid) {
+    injectPosterButtons(ncdGrid, "ncd");
+
     displayedNCDList = await fetchManualNCDs();
     ncdGrid.innerHTML = displayedNCDList.map(function(ncd) {
-      var msg = encodeURIComponent("Hello Vijora Wealth, I would like details on investing in the *" + ncd.name + "* NCD (Coupon: " + ncd.coupon + ", Maturity: " + ncd.maturityDate + ", Min. Investment: " + ncd.minInvest + ").");
-      return '<div class="opp-card"><div>' +
+      var msg = encodeURIComponent(
+        "Hello Vijora Wealth, I would like details on investing in the *" + ncd.name + "* NCD (Coupon: " + ncd.coupon + ", Maturity: " + ncd.maturityDate + ", Min. Investment: " + ncd.minInvest + ")."
+      );
+      return (
+        '<div class="opp-card"><div>' +
         '<div class="opp-top"><span class="opp-tag">Rating: ' + ncd.rating + '</span><span class="opp-status">' + ncd.status + '</span></div>' +
         '<h3 class="opp-title">' + ncd.name + '</h3>' +
         '<div class="opp-metrics">' +
@@ -755,15 +791,16 @@ async function renderOpportunities() {
         '<div class="metric-item"><span>Face Value</span><strong>' + ncd.faceValue + '</strong></div>' +
         '<div class="metric-item"><span>Min. Investment</span><strong>' + ncd.minInvest + '</strong></div>' +
         '</div></div>' +
-        '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Request NCD Form on WhatsApp</a></div>';
+        '<a href="' + WA_HOST + '/' + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Request NCD Form on WhatsApp</a></div>'
+      );
     }).join("");
   }
 }
 
-function buildAllNfoCanvas() {
+async function downloadAllNfoPoster(isShare) {
   var list = displayedNFOList.length > 0 ? displayedNFOList : activeNFOs;
-  var W = 1080, headerH = 190, rowH = 128, footerH = 135;
-  var H = headerH + (list.length * rowH) + footerH + 40;
+  var W = 1080, headerH = 185, rowH = 126, footerH = 125;
+  var H = headerH + (list.length * rowH) + footerH + 36;
   var canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   var ctx = canvas.getContext("2d");
@@ -771,14 +808,16 @@ function buildAllNfoCanvas() {
   ctx.fillStyle = "#f4f7fb"; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = "#0b192c"; ctx.fillRect(0, 0, W, headerH);
   ctx.fillStyle = "#d4af37"; ctx.fillRect(0, headerH, W, 6);
-  drawBrandShieldOnCanvas(ctx, 48, 28, 92);
 
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 36px Georgia, serif"; ctx.fillText("VIJORA WEALTH", 156, 68);
-  ctx.fillStyle = "#d4af37"; ctx.font = "bold 14px sans-serif"; ctx.fillText("YOUR WEALTH, OUR COMMITMENT", 158, 96);
+  var logoImg = await loadBrandLogo();
+  drawLogoOnCanvas(ctx, logoImg, 48, 32, 86);
 
-  ctx.fillStyle = "rgba(212, 175, 55, 0.18)"; ctx.fillRect(156, 114, 520, 36);
-  ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 1.5; ctx.strokeRect(156, 114, 520, 36);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 16px sans-serif"; ctx.fillText("LATEST NEW FUND OFFERS (NFO)  •  OFFER PRICE: ₹10/UNIT", 172, 138);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 34px sans-serif"; ctx.fillText("VIJORA WEALTH", 152, 70);
+  ctx.fillStyle = "#d4af37"; ctx.font = "bold 14px sans-serif"; ctx.fillText("YOUR WEALTH, OUR COMMITMENT.", 152, 96);
+
+  ctx.fillStyle = "rgba(212, 175, 55, 0.18)"; ctx.fillRect(152, 114, 520, 34);
+  ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 1.5; ctx.strokeRect(152, 114, 520, 34);
+  ctx.fillStyle = "#f7e488"; ctx.font = "bold 15px sans-serif"; ctx.fillText("LATEST NEW FUND OFFERS (NFO)  •  OFFER PRICE: ₹10/UNIT", 168, 136);
 
   var todayStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "right";
@@ -787,15 +826,15 @@ function buildAllNfoCanvas() {
   ctx.textAlign = "left";
 
   list.forEach(function(nfo, idx) {
-    var y = headerH + 24 + (idx * rowH);
+    var y = headerH + 22 + (idx * rowH);
     var cardW = W - 96, cardH = rowH - 16;
     ctx.fillStyle = "#ffffff"; ctx.fillRect(48, y, cardW, cardH);
     ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.strokeRect(48, y, cardW, cardH);
     ctx.fillStyle = "#d4af37"; ctx.fillRect(48, y, 7, cardH);
 
-    ctx.fillStyle = "#0b192c"; ctx.font = "bold 21px sans-serif"; ctx.fillText(nfo.name, 74, y + 36);
+    ctx.fillStyle = "#0b192c"; ctx.font = "bold 20px sans-serif"; ctx.fillText(nfo.name, 74, y + 36);
     ctx.fillStyle = "#64748b"; ctx.font = "15px sans-serif"; ctx.fillText(nfo.amc + "  •  " + nfo.category, 74, y + 62);
-    ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📅 Open: " + nfo.openDate + "   |   Close: " + nfo.closeDate + "   |   Min: " + nfo.minInvest, 74, y + 90);
+    ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📅 Open: " + nfo.openDate + "   |   Close: " + nfo.closeDate + "   |   Min: " + nfo.minInvest, 74, y + 88);
 
     var statusText = (nfo.dynamicStatus || nfo.status || "Live NFO").replace("● ", "").toUpperCase();
     var isClosing = statusText.indexOf("CLOSING") !== -1;
@@ -810,21 +849,17 @@ function buildAllNfoCanvas() {
   var fy = H - footerH;
   ctx.fillStyle = "#0b192c"; ctx.fillRect(0, fy, W, footerH);
   ctx.fillStyle = "#d4af37"; ctx.fillRect(0, fy, W, 4);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 19px sans-serif"; ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ")", 48, fy + 40);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 16px sans-serif"; ctx.fillText("📞 Call / WhatsApp: +91 96088 88804    |    ✉ " + CONTACT_EMAIL + "    |    🌐 vijorawealth.com", 48, fy + 72);
-  ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully before investing.", 48, fy + 104);
-  return canvas;
-}
+  ctx.fillStyle = "#f7e488"; ctx.font = "bold 18px sans-serif"; ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ")", 48, fy + 38);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📞 Call / WhatsApp: +91 96088 88804    |    ✉ " + CONTACT_EMAIL + "    |    🌐 vijorawealth.com", 48, fy + 68);
+  ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully.", 48, fy + 98);
 
-function downloadAllNfoPoster(isShare) {
-  var canvas = buildAllNfoCanvas();
   handlePosterExport(canvas, "Vijora_Wealth_Latest_NFOs_" + new Date().toISOString().slice(0, 10) + ".jpg", "VIJORA WEALTH (" + ARN_NUMBER + ") — Latest Active NFOs", !!isShare);
 }
 
-function buildAllNcdCanvas() {
+async function downloadAllNcdPoster(isShare) {
   var list = displayedNCDList.length > 0 ? displayedNCDList : fallbackNCDs;
-  var W = 1080, headerH = 190, rowH = 128, footerH = 135;
-  var H = headerH + (list.length * rowH) + footerH + 40;
+  var W = 1080, headerH = 185, rowH = 126, footerH = 125;
+  var H = headerH + (list.length * rowH) + footerH + 36;
   var canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   var ctx = canvas.getContext("2d");
@@ -832,14 +867,16 @@ function buildAllNcdCanvas() {
   ctx.fillStyle = "#f4f7fb"; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = "#0b192c"; ctx.fillRect(0, 0, W, headerH);
   ctx.fillStyle = "#d4af37"; ctx.fillRect(0, headerH, W, 6);
-  drawBrandShieldOnCanvas(ctx, 48, 28, 92);
 
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 36px Georgia, serif"; ctx.fillText("VIJORA WEALTH", 156, 68);
-  ctx.fillStyle = "#d4af37"; ctx.font = "bold 14px sans-serif"; ctx.fillText("YOUR WEALTH, OUR COMMITMENT", 158, 96);
+  var logoImg = await loadBrandLogo();
+  drawLogoOnCanvas(ctx, logoImg, 48, 32, 86);
 
-  ctx.fillStyle = "rgba(212, 175, 55, 0.18)"; ctx.fillRect(156, 114, 540, 36);
-  ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 1.5; ctx.strokeRect(156, 114, 540, 36);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 16px sans-serif"; ctx.fillText("HIGH-YIELD CORPORATE NCDs  •  FIXED INCOME BONDS", 172, 138);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 34px sans-serif"; ctx.fillText("VIJORA WEALTH", 152, 70);
+  ctx.fillStyle = "#d4af37"; ctx.font = "bold 14px sans-serif"; ctx.fillText("YOUR WEALTH, OUR COMMITMENT.", 152, 96);
+
+  ctx.fillStyle = "rgba(212, 175, 55, 0.18)"; ctx.fillRect(152, 114, 540, 34);
+  ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 1.5; ctx.strokeRect(152, 114, 540, 34);
+  ctx.fillStyle = "#f7e488"; ctx.font = "bold 15px sans-serif"; ctx.fillText("HIGH-YIELD CORPORATE NCDs  •  FIXED INCOME BONDS", 168, 136);
 
   var todayStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "right";
@@ -848,15 +885,15 @@ function buildAllNcdCanvas() {
   ctx.textAlign = "left";
 
   list.forEach(function(ncd, idx) {
-    var y = headerH + 24 + (idx * rowH);
+    var y = headerH + 22 + (idx * rowH);
     var cardW = W - 96, cardH = rowH - 16;
     ctx.fillStyle = "#ffffff"; ctx.fillRect(48, y, cardW, cardH);
     ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.strokeRect(48, y, cardW, cardH);
     ctx.fillStyle = "#d4af37"; ctx.fillRect(48, y, 7, cardH);
 
-    ctx.fillStyle = "#0b192c"; ctx.font = "bold 21px sans-serif"; ctx.fillText(ncd.name, 74, y + 36);
+    ctx.fillStyle = "#0b192c"; ctx.font = "bold 20px sans-serif"; ctx.fillText(ncd.name, 74, y + 36);
     ctx.fillStyle = "#64748b"; ctx.font = "15px sans-serif"; ctx.fillText("Rating: " + ncd.rating + "  •  " + ncd.security + "  •  Payout: " + ncd.payout, 74, y + 62);
-    ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📅 Maturity: " + ncd.maturityDate + "   |   Min. Investment: " + ncd.minInvest + "   |   Face Value: " + (ncd.faceValue || "₹1,000"), 74, y + 90);
+    ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📅 Maturity: " + ncd.maturityDate + "   |   Min. Investment: " + ncd.minInvest + "   |   Face Value: " + (ncd.faceValue || "₹1,000"), 74, y + 88);
 
     ctx.fillStyle = "#dcfce7"; ctx.fillRect(W - 245, y + 20, 175, 42);
     ctx.fillStyle = "#166534"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center"; ctx.fillText(ncd.coupon, W - 157, y + 47);
@@ -866,96 +903,16 @@ function buildAllNcdCanvas() {
   var fy = H - footerH;
   ctx.fillStyle = "#0b192c"; ctx.fillRect(0, fy, W, footerH);
   ctx.fillStyle = "#d4af37"; ctx.fillRect(0, fy, W, 4);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 19px sans-serif"; ctx.fillText("Apply for NCDs with VIJORA WEALTH (" + ARN_NUMBER + ")", 48, fy + 40);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 16px sans-serif"; ctx.fillText("📞 Call / WhatsApp: +91 96088 88804    |    ✉ " + CONTACT_EMAIL + "    |    🌐 vijorawealth.com", 48, fy + 72);
-  ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Corporate NCD investments are subject to credit and market risks. Read offer documents carefully before investing.", 48, fy + 104);
-  return canvas;
-}
+  ctx.fillStyle = "#f7e488"; ctx.font = "bold 18px sans-serif"; ctx.fillText("Apply for NCDs with VIJORA WEALTH (" + ARN_NUMBER + ")", 48, fy + 38);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📞 Call / WhatsApp: +91 96088 88804    |    ✉ " + CONTACT_EMAIL + "    |    🌐 vijorawealth.com", 48, fy + 68);
+  ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Corporate NCD investments are subject to credit and market risks. Read offer documents carefully.", 48, fy + 98);
 
-function downloadAllNcdPoster(isShare) {
-  var canvas = buildAllNcdCanvas();
   handlePosterExport(canvas, "Vijora_Wealth_High_Yield_NCDs_" + new Date().toISOString().slice(0, 10) + ".jpg", "VIJORA WEALTH (" + ARN_NUMBER + ") — High-Yield Corporate NCDs", !!isShare);
 }
 
-// ==================== 8. SIP & LUMPSUM CALCULATOR ====================
-var calcMode = "sip";
-
-function setCalcMode(mode) {
-  calcMode = mode;
-  document.getElementById("mode-sip").classList.toggle("active", mode === "sip");
-  document.getElementById("mode-lumpsum").classList.toggle("active", mode === "lumpsum");
-  var label = document.getElementById("calc-amount-label");
-  var slider = document.getElementById("calc-amount");
-  if (mode === "sip") {
-    label.textContent = "Monthly SIP Amount";
-    slider.min = 500; slider.max = 200000; slider.step = 500; slider.value = 10000;
-  } else {
-    label.textContent = "One-Time Lumpsum Amount";
-    slider.min = 5000; slider.max = 5000000; slider.step = 5000; slider.value = 100000;
-  }
-  updateCalculator();
-}
-
-function updateCalculator() {
-  var amtEl = document.getElementById("calc-amount");
-  if (!amtEl) { return; }
-  var amount = parseFloat(amtEl.value);
-  var rate = parseFloat(document.getElementById("calc-rate").value);
-  var years = parseInt(document.getElementById("calc-years").value, 10);
-
-  setElText("calc-amount-display", "₹" + amount.toLocaleString("en-IN"));
-  setElText("calc-rate-display", rate + "%");
-  setElText("calc-years-display", years + " Years");
-
-  var invested = 0, totalValue = 0;
-  if (calcMode === "sip") {
-    var months = years * 12;
-    var monthlyRate = rate / 12 / 100;
-    invested = amount * months;
-    totalValue = amount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
-  } else {
-    invested = amount;
-    totalValue = amount * Math.pow(1 + rate / 100, years);
-  }
-  var gain = totalValue - invested;
-  setElText("calc-invested", "₹" + Math.round(invested).toLocaleString("en-IN"));
-  setElText("calc-gain", "₹" + Math.round(gain).toLocaleString("en-IN"));
-  setElText("calc-total", "₹" + Math.round(totalValue).toLocaleString("en-IN"));
-}
-
-function buildCalcCanvas() {
-  var amt = document.getElementById("calc-amount-display").textContent;
-  var rate = document.getElementById("calc-rate-display").textContent;
-  var yrs = document.getElementById("calc-years-display").textContent;
-  var inv = document.getElementById("calc-invested").textContent;
-  var gain = document.getElementById("calc-gain").textContent;
-  var tot = document.getElementById("calc-total").textContent;
-  var type = calcMode === "sip" ? "Monthly SIP Plan" : "One-Time Lumpsum Plan";
-
-  var canvas = document.createElement("canvas");
-  canvas.width = 900; canvas.height = 520;
-  var ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#f4f7fb"; ctx.fillRect(0, 0, 900, 520);
-  ctx.fillStyle = "#0b192c"; ctx.fillRect(0, 0, 900, 108);
-  ctx.fillStyle = "#d4af37"; ctx.fillRect(0, 108, 900, 5);
-  drawBrandShieldOnCanvas(ctx, 36, 16, 74);
-
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 30px Georgia, serif"; ctx.fillText("VIJORA WEALTH", 124, 52);
-  ctx.fillStyle = "#d4af37"; ctx.font = "bold 13px sans-serif"; ctx.fillText("YOUR WEALTH, OUR COMMITMENT  |  WEALTH PROJECTION PLAN", 124, 80);
-
-  ctx.fillStyle = "#0b192c"; ctx.font = "bold 24px sans-serif"; ctx.fillText(type + " (" + amt + " for " + yrs + " @ " + rate + " p.a.)", 40, 158);
-
-  function drawBox(x, y, w, h, title, val, color) {
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = "#cbd5e1"; ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = "#64748b"; ctx.font = "15px sans-serif"; ctx.fillText(title, x + 20, y + 36);
-    ctx.fillStyle = color; ctx.font = "bold 26px sans-serif"; ctx.fillText(val, x + 20, y + 78);
-  }
-
-  drawBox(40, 195, 400, 110, "Total Invested Amount", inv, "#0b192c");
-  drawBox(460, 195, 400, 110, "Estimated Wealth Gain", gain, "#059669");
-
-  ctx.fillStyle = "#0b192c"; ctx.fillRect(40, 325, 820, 95);
-  ctx.fillStyle = "#d4af37"; ctx.fillRect(40, 325, 8, 95);
-  ctx.fillStyle =
+// ==================== 8. START EVERYTHING ====================
+document.addEventListener("DOMContentLoaded", function() {
+  renderOpportunities();
+  initMutualFunds();
+  loadSchemeDetails("151812");
+});
