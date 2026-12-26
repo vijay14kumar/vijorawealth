@@ -8,6 +8,114 @@
   <link rel="preconnect" href="https://gstatic.com" crossorigin />
   <link href="https://googleapis.com" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* 2-Column Live MF Dashboard Layout (Matches Screenshot Design) */
+    .mf-split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 24px;
+      align-items: center;
+      padding: 20px 0;
+    }
+    @media (max-width: 860px) {
+      .mf-split-grid { grid-template-columns: 1fr; }
+    }
+    .nav-label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .nav-hero-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .big-nav-price {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: var(--navy-dark);
+      line-height: 1.1;
+    }
+    .nav-change-pill {
+      background: #dcfce7;
+      color: #166534;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+    .nav-change-pill.neg {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    .nav-as-of {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .nav-mini-meta {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .nav-mini-meta strong { color: var(--navy-dark); }
+    .mf-chart-right .range-btn {
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      border-radius: 6px;
+    }
+    .mf-chart-right .range-btn.active {
+      background: linear-gradient(135deg, #f3d97c 0%, var(--gold-accent) 100%);
+      color: var(--navy-dark);
+      border-color: var(--gold-accent);
+      font-weight: 800;
+    }
+    .trailing-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-top: 8px;
+    }
+    .trailing-box h4 {
+      font-size: 0.98rem;
+      color: var(--navy-dark);
+      margin-bottom: 12px;
+    }
+    .trailing-box h4 span {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .trailing-pill {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .trailing-pill span {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .trailing-pill strong {
+      font-size: 0.96rem;
+      color: var(--emerald);
+      font-weight: 800;
+    }
+  </style>
 </head>
 <body>
 
@@ -103,89 +211,94 @@
       </div>
     </section>
 
-    <!-- ==================== 2. LIVE MF NAV SECTION ==================== -->
-    <section id="section-mf" class="glass-panel tab-section" style="display:none;">
-      <div class="section-header">
-        <div>
-          <span class="badge-live">● LIVE AMFI DATA</span>
-          <h2>Mutual Fund Live Explorer</h2>
+    <!-- ==================== 2. LIVE MF NAV SECTION (2-COLUMN SPLIT DESIGN) ==================== -->
+    <section id="section-mf" class="tab-section" style="display:none;">
+      
+      <!-- Search Bar Card -->
+      <div class="glass-panel" style="margin-bottom: 20px;">
+        <div class="section-header" style="margin-bottom: 14px; padding-bottom: 10px;">
+          <div>
+            <span class="badge-live">● LIVE AMFI DATA</span>
+            <h2>Mutual Fund Live Explorer</h2>
+          </div>
+          <p id="search-status" class="sub-text">⚡ Instant Search Ready! Type the fund name.</p>
         </div>
-        <p id="search-status" class="sub-text">⚡ Instant Search Ready! Type the fund name.</p>
+
+        <div class="search-wrapper">
+          <input type="text" id="fund-search" class="vw-search-input" placeholder="🔍 Search any Mutual Fund (e.g., Mirae Asset Multicap, HDFC Manufacturing, SBI Energy)..." autocomplete="off" />
+          <div id="search-results" class="search-dropdown"></div>
+        </div>
+
+        <div class="quick-chips" style="margin-bottom: 0;">
+          <button class="chip-btn" onclick="selectQuickFund('151812')">Mirae Asset Multicap</button>
+          <button class="chip-btn" onclick="selectQuickFund('152602')">HDFC Manufacturing</button>
+          <button class="chip-btn" onclick="selectQuickFund('152460')">Kotak Technology</button>
+          <button class="chip-btn" onclick="selectQuickFund('152418')">SBI Energy Opportunities</button>
+          <button class="chip-btn" onclick="selectQuickFund('152027')">HSBC Consumption</button>
+        </div>
       </div>
 
-      <div class="search-wrapper">
-        <input type="text" id="fund-search" class="vw-search-input" placeholder="🔍 Search any Mutual Fund (e.g., Mirae Asset Multicap, HDFC Manufacturing, SBI Energy)..." autocomplete="off" />
-        <div id="search-results" class="search-dropdown"></div>
-      </div>
-
-      <div class="quick-chips">
-        <button class="chip-btn" onclick="selectQuickFund('151812')">Mirae Asset Multicap</button>
-        <button class="chip-btn" onclick="selectQuickFund('152602')">HDFC Manufacturing</button>
-        <button class="chip-btn" onclick="selectQuickFund('152460')">Kotak Technology</button>
-        <button class="chip-btn" onclick="selectQuickFund('152418')">SBI Energy Opportunities</button>
-        <button class="chip-btn" onclick="selectQuickFund('152027')">HSBC Consumption</button>
-      </div>
-
-      <div id="scheme-report-area" class="report-card" style="display:none;">
-        <div class="report-top">
+      <!-- Main Fund Dashboard Card -->
+      <div id="scheme-report-area" class="glass-panel" style="display:none;">
+        <div class="report-top" style="border-bottom: 1px solid var(--border-color); padding-bottom: 16px;">
           <div>
             <h3 id="scheme-name" class="scheme-heading">Loading scheme...</h3>
-            <p id="scheme-meta" class="scheme-sub">Category · Fund House</p>
+            <p id="scheme-meta" class="scheme-sub">Category · Fund House · Scheme Code</p>
           </div>
           <div class="report-actions">
-            <button id="download-jpg-btn" class="action-btn-gold">⬇ Save Report Card (JPG)</button>
+            <button id="download-jpg-btn" class="action-btn-gold">⬇ Download Report (JPG)</button>
             <button id="whatsapp-share-btn" class="action-btn-green">📲 Share on WhatsApp</button>
           </div>
         </div>
 
-        <div class="metrics-4-grid">
-          <div class="stat-box">
-            <span>Latest NAV</span>
-            <strong id="latest-nav">—</strong>
-            <small id="nav-date">—</small>
-          </div>
-          <div class="stat-box">
-            <span>1Y Return</span>
-            <strong id="top-1y-return">—</strong>
-            <small>Annualised / Absolute</small>
-          </div>
-          <div class="stat-box">
-            <span>Since Inception (MAX)</span>
-            <strong id="return-max">—</strong>
-            <small id="inception-date">—</small>
-          </div>
-          <div class="stat-box">
-            <span>52-Week Low / High</span>
-            <strong id="week-52-range">—</strong>
-            <small>1-Year Lowest & Peak NAV</small>
-          </div>
-        </div>
+        <!-- 2-Column Split: Left Big NAV + Right Interactive Graph -->
+        <div class="mf-split-grid">
+          <div class="mf-nav-left">
+            <span class="nav-label">Latest NAV</span>
+            <div class="nav-hero-row">
+              <strong id="latest-nav" class="big-nav-price">—</strong>
+              <span id="daily-change-pill" class="nav-change-pill">—</span>
+            </div>
+            <p id="nav-date" class="nav-as-of">As of —</p>
 
-        <div class="chart-container-box">
-          <div class="chart-header">
-            <span id="chart-range-label">NAV Growth Graph (1 Year)</span>
-            <div class="range-btns">
-              <button class="range-btn active" data-range="1Y">1Y</button>
-              <button class="range-btn" data-range="3Y">3Y</button>
-              <button class="range-btn" data-range="5Y">5Y</button>
-              <button class="range-btn" data-range="MAX">MAX</button>
+            <div class="nav-mini-meta">
+              <span>52W Low/High: <strong id="week-52-range">—</strong></span>
+              <span>•</span>
+              <span>Since Inception: <strong id="return-max">—</strong> (<small id="inception-date">—</small>)</span>
             </div>
           </div>
-          <div id="svg-chart-box" class="canvas-holder"></div>
-        </div>
 
-        <div class="sub-block">
-          <h4>Trailing Returns (All Periods) <span>• CAGR for &gt;1 Year</span></h4>
-          <div class="metrics-6-grid">
-            <div class="stat-box"><span>1 Month</span><strong id="ret-1m">—</strong></div>
-            <div class="stat-box"><span>3 Months</span><strong id="ret-3m">—</strong></div>
-            <div class="stat-box"><span>6 Months</span><strong id="ret-6m">—</strong></div>
-            <div class="stat-box"><span>1 Year</span><strong id="ret-1y">—</strong></div>
-            <div class="stat-box"><span>3 Years</span><strong id="ret-3y">—</strong></div>
-            <div class="stat-box"><span>5 Years</span><strong id="ret-5y">—</strong></div>
+          <div class="mf-chart-right">
+            <div class="chart-header">
+              <span id="chart-range-label">NAV Growth (1Y)</span>
+              <div class="range-btns">
+                <button class="range-btn" data-range="1M">1M</button>
+                <button class="range-btn" data-range="3M">3M</button>
+                <button class="range-btn" data-range="6M">6M</button>
+                <button class="range-btn active" data-range="1Y">1Y</button>
+                <button class="range-btn" data-range="3Y">3Y</button>
+                <button class="range-btn" data-range="5Y">5Y</button>
+                <button class="range-btn" data-range="MAX">MAX</button>
+              </div>
+            </div>
+            <div id="svg-chart-box" class="canvas-holder" style="height: 190px;"></div>
           </div>
         </div>
 
+        <!-- Performance Trailing Returns Box -->
+        <div class="trailing-box">
+          <h4>Performance Trailing Returns <span>• CAGR for &gt;1 Year</span></h4>
+          <div class="metrics-6-grid">
+            <div class="trailing-pill"><span>1M Return</span><strong id="ret-1m">—</strong></div>
+            <div class="trailing-pill"><span>3M Return</span><strong id="ret-3m">—</strong></div>
+            <div class="trailing-pill"><span>6M Return</span><strong id="ret-6m">—</strong></div>
+            <div class="trailing-pill"><span>1Y Return</span><strong id="ret-1y">—</strong></div>
+            <div class="trailing-pill"><span>3Y Return (CAGR)</span><strong id="ret-3y">—</strong></div>
+            <div class="trailing-pill"><span>5Y Return (CAGR)</span><strong id="ret-5y">—</strong></div>
+          </div>
+        </div>
+
+        <!-- Lumpsum Value Today -->
         <div class="sub-block">
           <h4>If You Invested ₹1,00,000 (Lumpsum Value Today)</h4>
           <div class="metrics-3-grid">
@@ -195,6 +308,7 @@
           </div>
         </div>
       </div>
+
     </section>
 
     <!-- ==================== 3. LATEST NFO SECTION (WITH ONE-CLICK JPG POSTER) ==================== -->
