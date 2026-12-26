@@ -16,7 +16,6 @@ function setElText(id, text) {
   if (el) el.textContent = text;
 }
 
-// ==================== 0. TAB SWITCHING ====================
 function switchSection(tabName) {
   const list = ["home", "mf", "nfo", "ncd", "calc"];
   for (let i = 0; i < list.length; i++) {
@@ -36,7 +35,6 @@ function switchSection(tabName) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-// ==================== 1. UNIVERSAL JPG DOWNLOAD & WHATSAPP SHARE ====================
 function triggerCanvasDownload(canvas, filename) {
   const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
   const link = document.createElement("a");
@@ -96,7 +94,6 @@ async function handlePosterExport(canvas, filename, captionText, isShare) {
   }, "image/jpeg", 0.95);
 }
 
-// ==================== 2. MUTUAL FUND SEARCH INIT ====================
 async function initMutualFunds() {
   const statusEl = document.getElementById("search-status");
   if (statusEl) {
@@ -398,7 +395,6 @@ function calculateMetrics() {
   setLump("lump-5y", r5y, true, 5);
 }
 
-// ==================== 3. SVG GRAPH ====================
 document.querySelectorAll(".range-btn[data-range]").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".range-btn[data-range]").forEach(b => b.classList.remove("active"));
@@ -432,4 +428,6 @@ function renderSvgGraph(range) {
 
   const startItem = data[0];
   const endItem = data[data.length - 1];
-  const periodChange = ((endItem
+  const periodChange = ((endItem.nav - startItem.nav) / startItem.nav) * 100;
+  const sign = periodChange >= 0 ? "+" : "";
+  const pctColor = periodChange >= 0 ? "#059669" : "#dc2626";
