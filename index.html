@@ -9,7 +9,6 @@
   <link href="https://googleapis.com" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <style>
-    /* 2-Column Live MF Dashboard Layout */
     .mf-split-grid {
       display: grid;
       grid-template-columns: 1fr 1.35fr;
@@ -20,160 +19,37 @@
     @media (max-width: 860px) {
       .mf-split-grid { grid-template-columns: 1fr; }
     }
-    .nav-label {
-      display: block;
-      font-size: 0.9rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-    .nav-hero-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .big-nav-price {
-      font-size: 2.5rem;
-      font-weight: 800;
-      color: var(--navy-dark);
-      line-height: 1.1;
-    }
-    .nav-change-pill {
-      background: #dcfce7;
-      color: #166534;
-      font-size: 0.85rem;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 8px;
-    }
-    .nav-change-pill.neg {
-      background: #fee2e2;
-      color: #b91c1c;
-    }
-    .nav-as-of {
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      margin-top: 4px;
-    }
-    .nav-mini-meta {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px dashed #cbd5e1;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+    .nav-label { display: block; font-size: 0.9rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
+    .nav-hero-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .big-nav-price { font-size: 2.5rem; font-weight: 800; color: var(--navy-dark); line-height: 1.1; }
+    .nav-change-pill { background: #dcfce7; color: #166534; font-size: 0.85rem; font-weight: 700; padding: 4px 10px; border-radius: 8px; }
+    .nav-change-pill.neg { background: #fee2e2; color: #b91c1c; }
+    .nav-as-of { font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; }
+    .nav-mini-meta { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 0.82rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px; }
     .nav-mini-meta strong { color: var(--navy-dark); }
-    .mf-chart-right .range-btn {
-      padding: 4px 10px;
-      font-size: 0.76rem;
-      border-radius: 6px;
-    }
-    .mf-chart-right .range-btn.active {
-      background: linear-gradient(135deg, #f3d97c 0%, var(--gold-accent) 100%);
-      color: var(--navy-dark);
-      border-color: var(--gold-accent);
-      font-weight: 800;
-    }
-    .trailing-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
-      padding: 16px 18px;
-      margin-top: 8px;
-    }
-    .trailing-box h4 {
-      font-size: 0.98rem;
-      color: var(--navy-dark);
-      margin-bottom: 12px;
-    }
-    .trailing-box h4 span {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-    .trailing-pill {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-    }
-    .trailing-pill span {
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-    .trailing-pill strong {
-      font-size: 0.96rem;
-      color: var(--emerald);
-      font-weight: 800;
-    }
-    .header-action-group {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .wa-btn-flex {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-    /* WhatsApp JPG Share Modal */
-    .vw-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(10, 25, 47, 0.75);
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .vw-modal-box {
-      background: #ffffff;
-      width: 100%;
-      max-width: 500px;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 2px solid var(--gold-accent);
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.32);
-    }
-    .vw-modal-header {
-      padding: 14px 18px;
-      background: #f8fafc;
-      border-bottom: 1px solid #e2e8f0;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .vw-modal-body {
-      padding: 16px 18px;
-    }
-    .vw-modal-footer {
-      padding: 14px 18px;
-      background: #f8fafc;
-      border-top: 1px solid #e2e8f0;
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
+    .mf-chart-right .range-btn { padding: 4px 10px; font-size: 0.76rem; border-radius: 6px; }
+    .mf-chart-right .range-btn.active { background: linear-gradient(135deg, #f3d97c 0%, var(--gold-accent) 100%); color: var(--navy-dark); border-color: var(--gold-accent); font-weight: 800; }
+    .trailing-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 18px; margin-top: 8px; }
+    .trailing-box h4 { font-size: 0.98rem; color: var(--navy-dark); margin-bottom: 12px; }
+    .trailing-box h4 span { font-size: 0.78rem; color: var(--text-muted); font-weight: 500; }
+    .trailing-pill { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .trailing-pill span { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    .trailing-pill strong { font-size: 0.96rem; color: var(--emerald); font-weight: 800; }
+    .header-action-group { display: flex; gap: 10px; flex-wrap: wrap; }
+    .wa-btn-flex { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .vw-modal-backdrop { position: fixed; inset: 0; background: rgba(10, 25, 47, 0.75); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .vw-modal-box { background: #ffffff; width: 100%; max-width: 500px; border-radius: 16px; overflow: hidden; border: 2px solid var(--gold-accent); box-shadow: 0 20px 45px rgba(0, 0, 0, 0.32); }
+    .vw-modal-header { padding: 14px 18px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .vw-modal-body { padding: 16px 18px; }
+    .vw-modal-footer { padding: 14px 18px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; gap: 10px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
 
-  <!-- TOP NAVIGATION BAR (No Duplicate Tabs Below) -->
+  <!-- TOP NAVIGATION BAR -->
   <header class="vw-navbar">
     <div class="vw-container nav-flex">
       <div class="brand-box" onclick="switchSection('home')" style="cursor:pointer;">
-        <!-- Clean Shield Crest SVG Logo (No Crown) -->
         <svg class="brand-svg-logo" xmlns="http://w3.org" viewBox="0 0 88 94" width="48" height="52">
           <defs>
             <linearGradient id="vwShieldGold" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -194,11 +70,11 @@
       </div>
 
       <nav class="nav-links" aria-label="Primary Navigation">
-        <button id="tab-home" class="nav-btn active" onclick="switchSection('home')">Home</button>
-        <button id="tab-mf" class="nav-btn" onclick="switchSection('mf')">Live MF NAV</button>
-        <button id="tab-nfo" class="nav-btn" onclick="switchSection('nfo')">Latest NFO</button>
-        <button id="tab-ncd" class="nav-btn" onclick="switchSection('ncd')">High-Yield NCD</button>
-        <button id="tab-calc" class="nav-btn" onclick="switchSection('calc')">Calculators</button>
+        <button type="button" id="tab-home" class="nav-btn active" onclick="switchSection('home')">Home</button>
+        <button type="button" id="tab-mf" class="nav-btn" onclick="switchSection('mf')">Live MF NAV</button>
+        <button type="button" id="tab-nfo" class="nav-btn" onclick="switchSection('nfo')">Latest NFO</button>
+        <button type="button" id="tab-ncd" class="nav-btn" onclick="switchSection('ncd')">High-Yield NCD</button>
+        <button type="button" id="tab-calc" class="nav-btn" onclick="switchSection('calc')">Calculators</button>
       </nav>
     </div>
   </header>
@@ -213,8 +89,8 @@
           <h1>Build Long-Term Wealth with Confidence</h1>
           <p>Mutual Funds • Latest NFOs • High-Yield Corporate NCDs • Smart Financial Planners</p>
           <div class="hero-cta-group">
-            <button class="hero-btn-gold" onclick="switchSection('mf')">Explore Live MF NAV →</button>
-            <button class="hero-btn-outline" onclick="switchSection('nfo')">View Latest NFOs</button>
+            <button type="button" class="hero-btn-gold" onclick="switchSection('mf')">Explore Live MF NAV →</button>
+            <button type="button" class="hero-btn-outline" onclick="switchSection('nfo')">View Latest NFOs</button>
           </div>
         </div>
       </div>
@@ -224,31 +100,31 @@
           <span class="badge-live">● LIVE AMFI NAV</span>
           <h3>Live Mutual Fund NAVs</h3>
           <p class="feature-highlight">All India Schemes Tracked</p>
-          <p class="feature-desc">Real-time NAV updates, trailing CAGR returns, interactive charts & instant client JPG report cards.</p>
+          <p class="feature-desc">Real-time NAV updates, trailing CAGR returns, interactive charts &amp; instant client JPG report cards.</p>
           <span class="feature-link">Check Live NAV →</span>
         </div>
 
         <div class="home-feature-card" onclick="switchSection('nfo')">
-          <span class="badge-nfo">● OPEN & UPCOMING</span>
+          <span class="badge-nfo">● OPEN &amp; UPCOMING</span>
           <h3>Latest NFOs</h3>
           <p class="feature-highlight" id="home-nfo-count">Active New Fund Offers</p>
           <p class="feature-desc">Invest at initial ₹10 NAV. Download or share all active NFOs in a single branded JPG poster.</p>
-          <span class="feature-link">View & Download NFOs →</span>
+          <span class="feature-link">View &amp; Download NFOs →</span>
         </div>
 
         <div class="home-feature-card" onclick="switchSection('ncd')">
           <span class="badge-ncd">● FIXED INCOME</span>
           <h3>High-Yield NCDs</h3>
           <p class="feature-highlight">Attractive Fixed Coupons</p>
-          <p class="feature-desc">Explore rated secured corporate bonds & download or share all active NCDs in a single JPG poster.</p>
+          <p class="feature-desc">Explore rated secured corporate bonds &amp; download or share all active NCDs in a single JPG poster.</p>
           <span class="feature-link">Explore NCDs →</span>
         </div>
 
         <div class="home-feature-card" onclick="switchSection('calc')">
           <span class="badge-live">● WEALTH PLANNER</span>
-          <h3>SIP & Lumpsum Calculators</h3>
+          <h3>SIP &amp; Lumpsum Calculators</h3>
           <p class="feature-highlight">Smart Goal Projection</p>
-          <p class="feature-desc">Calculate future wealth with monthly SIP or Lumpsum investment & share plans as JPG on WhatsApp.</p>
+          <p class="feature-desc">Calculate future wealth with monthly SIP or Lumpsum investment &amp; share plans as JPG on WhatsApp.</p>
           <span class="feature-link">Start Planning →</span>
         </div>
       </div>
@@ -263,8 +139,6 @@
 
     <!-- ==================== 2. LIVE MF NAV SECTION ==================== -->
     <section id="section-mf" class="tab-section" style="display:none;">
-      
-      <!-- Search Bar Card -->
       <div class="glass-panel" style="margin-bottom: 20px;">
         <div class="section-header" style="margin-bottom: 14px; padding-bottom: 10px;">
           <div>
@@ -280,15 +154,14 @@
         </div>
 
         <div class="quick-chips" style="margin-bottom: 0;">
-          <button class="chip-btn" onclick="selectQuickFund('151812')">Mirae Asset Multicap</button>
-          <button class="chip-btn" onclick="selectQuickFund('152602')">HDFC Manufacturing</button>
-          <button class="chip-btn" onclick="selectQuickFund('152460')">Kotak Technology</button>
-          <button class="chip-btn" onclick="selectQuickFund('152418')">SBI Energy Opportunities</button>
-          <button class="chip-btn" onclick="selectQuickFund('152027')">HSBC Consumption</button>
+          <button type="button" class="chip-btn" onclick="selectQuickFund('151812')">Mirae Asset Multicap</button>
+          <button type="button" class="chip-btn" onclick="selectQuickFund('152602')">HDFC Manufacturing</button>
+          <button type="button" class="chip-btn" onclick="selectQuickFund('152460')">Kotak Technology</button>
+          <button type="button" class="chip-btn" onclick="selectQuickFund('152418')">SBI Energy Opportunities</button>
+          <button type="button" class="chip-btn" onclick="selectQuickFund('152027')">HSBC Consumption</button>
         </div>
       </div>
 
-      <!-- Main Fund Dashboard Card -->
       <div id="scheme-report-area" class="glass-panel" style="display:none;">
         <div class="report-top" style="border-bottom: 1px solid var(--border-color); padding-bottom: 16px;">
           <div>
@@ -296,15 +169,14 @@
             <p id="scheme-meta" class="scheme-sub">Category · Fund House · Scheme Code</p>
           </div>
           <div class="report-actions">
-            <button id="download-jpg-btn" class="action-btn-gold">⬇ Download Report (JPG)</button>
-            <button id="whatsapp-share-btn" class="action-btn-green wa-btn-flex">
+            <button type="button" id="download-jpg-btn" class="action-btn-gold">⬇ Download Report (JPG)</button>
+            <button type="button" id="whatsapp-share-btn" class="action-btn-green wa-btn-flex">
               <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
               Share Report (JPG)
             </button>
           </div>
         </div>
 
-        <!-- 2-Column Split: Left Big NAV + Right Interactive Graph -->
         <div class="mf-split-grid">
           <div class="mf-nav-left">
             <span class="nav-label">Latest NAV</span>
@@ -325,20 +197,19 @@
             <div class="chart-header">
               <span id="chart-range-label">NAV Growth (1Y)</span>
               <div class="range-btns">
-                <button class="range-btn" data-range="1M">1M</button>
-                <button class="range-btn" data-range="3M">3M</button>
-                <button class="range-btn" data-range="6M">6M</button>
-                <button class="range-btn active" data-range="1Y">1Y</button>
-                <button class="range-btn" data-range="3Y">3Y</button>
-                <button class="range-btn" data-range="5Y">5Y</button>
-                <button class="range-btn" data-range="MAX">MAX</button>
+                <button type="button" class="range-btn" data-range="1M">1M</button>
+                <button type="button" class="range-btn" data-range="3M">3M</button>
+                <button type="button" class="range-btn" data-range="6M">6M</button>
+                <button type="button" class="range-btn active" data-range="1Y">1Y</button>
+                <button type="button" class="range-btn" data-range="3Y">3Y</button>
+                <button type="button" class="range-btn" data-range="5Y">5Y</button>
+                <button type="button" class="range-btn" data-range="MAX">MAX</button>
               </div>
             </div>
             <div id="svg-chart-box" class="canvas-holder" style="height: 190px;"></div>
           </div>
         </div>
 
-        <!-- Performance Trailing Returns Box -->
         <div class="trailing-box">
           <h4>Performance Trailing Returns <span>• CAGR for &gt;1 Year</span></h4>
           <div class="metrics-6-grid">
@@ -351,7 +222,6 @@
           </div>
         </div>
 
-        <!-- Lumpsum Value Today -->
         <div class="sub-block">
           <h4>If You Invested ₹1,00,000 (Lumpsum Value Today)</h4>
           <div class="metrics-3-grid">
@@ -361,10 +231,9 @@
           </div>
         </div>
       </div>
-
     </section>
 
-    <!-- ==================== 3. LATEST NFO SECTION (JPG DOWNLOAD + JPG WHATSAPP SHARE) ==================== -->
+    <!-- ==================== 3. LATEST NFO SECTION ==================== -->
     <section id="section-nfo" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
@@ -373,10 +242,10 @@
           <p class="sub-text" style="margin-top:4px;">Invest in new mutual funds at an initial NAV of ₹10</p>
         </div>
         <div class="header-action-group">
-          <button id="download-all-nfo-btn" class="action-btn-gold" onclick="downloadAllNfoPoster(false)">
+          <button type="button" id="download-all-nfo-btn" class="action-btn-gold" onclick="downloadAllNfoPoster(false)">
             ⬇ Download All NFOs (JPG)
           </button>
-          <button id="share-all-nfo-btn" class="action-btn-green wa-btn-flex" onclick="downloadAllNfoPoster(true)">
+          <button type="button" id="share-all-nfo-btn" class="action-btn-green wa-btn-flex" onclick="downloadAllNfoPoster(true)">
             <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
             Share NFO Poster (JPG)
           </button>
@@ -386,19 +255,19 @@
       <div id="nfo-grid" class="opportunities-grid"></div>
     </section>
 
-    <!-- ==================== 4. HIGH-YIELD NCD SECTION (JPG DOWNLOAD + JPG WHATSAPP SHARE) ==================== -->
+    <!-- ==================== 4. HIGH-YIELD NCD SECTION ==================== -->
     <section id="section-ncd" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
           <span class="badge-ncd">● FIXED INCOME • BONDS</span>
           <h2>High-Yield Corporate NCD Issues</h2>
-          <p class="sub-text" style="margin-top:4px;">Corporate Bonds with Fixed Coupon Rates & Fixed Tenure</p>
+          <p class="sub-text" style="margin-top:4px;">Corporate Bonds with Fixed Coupon Rates &amp; Fixed Tenure</p>
         </div>
         <div class="header-action-group">
-          <button id="download-all-ncd-btn" class="action-btn-gold" onclick="downloadAllNcdPoster(false)">
+          <button type="button" id="download-all-ncd-btn" class="action-btn-gold" onclick="downloadAllNcdPoster(false)">
             ⬇ Download All NCDs (JPG)
           </button>
-          <button id="share-all-ncd-btn" class="action-btn-green wa-btn-flex" onclick="downloadAllNcdPoster(true)">
+          <button type="button" id="share-all-ncd-btn" class="action-btn-green wa-btn-flex" onclick="downloadAllNcdPoster(true)">
             <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
             Share NCD Poster (JPG)
           </button>
@@ -408,16 +277,16 @@
       <div id="ncd-grid" class="opportunities-grid"></div>
     </section>
 
-    <!-- ==================== 5. CALCULATORS SECTION (JPG DOWNLOAD + JPG WHATSAPP SHARE) ==================== -->
+    <!-- ==================== 5. CALCULATORS SECTION ==================== -->
     <section id="section-calc" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
           <span class="badge-live">● FINANCIAL PLANNER</span>
-          <h2>SIP & Lumpsum Wealth Calculator</h2>
+          <h2>SIP &amp; Lumpsum Wealth Calculator</h2>
         </div>
         <div class="calc-mode-tabs">
-          <button id="mode-sip" class="range-btn active" onclick="setCalcMode('sip')">Monthly SIP</button>
-          <button id="mode-lumpsum" class="range-btn" onclick="setCalcMode('lumpsum')">One-Time Lumpsum</button>
+          <button type="button" id="mode-sip" class="range-btn active" onclick="setCalcMode('sip')">Monthly SIP</button>
+          <button type="button" id="mode-lumpsum" class="range-btn" onclick="setCalcMode('lumpsum')">One-Time Lumpsum</button>
         </div>
       </div>
 
@@ -463,10 +332,10 @@
             <strong id="calc-total">₹50,45,760</strong>
           </div>
           <div class="header-action-group" style="margin-top:14px;">
-            <button class="action-btn-gold" style="flex:1;" onclick="exportCalcPoster(false)">
+            <button type="button" class="action-btn-gold" style="flex:1;" onclick="exportCalcPoster(false)">
               ⬇ Download Plan (JPG)
             </button>
-            <button class="action-btn-green wa-btn-flex" style="flex:1;" onclick="exportCalcPoster(true)">
+            <button type="button" class="action-btn-green wa-btn-flex" style="flex:1;" onclick="exportCalcPoster(true)">
               <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
               Share Plan (JPG)
             </button>
@@ -486,7 +355,7 @@
     </div>
   </footer>
 
-  <!-- WHATSAPP JPG SHARE MODAL (WITH OFFICIAL WHATSAPP LOGO & COPY-IMAGE) -->
+  <!-- WHATSAPP JPG SHARE MODAL -->
   <div id="wa-jpg-modal" class="vw-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeWaModal()">
     <div class="vw-modal-box">
       <div class="vw-modal-header">
@@ -497,10 +366,10 @@
           </svg>
           <div>
             <h3 style="margin:0; font-size:1.05rem; color:#0a192f;">Share JPG Poster on WhatsApp</h3>
-            <small style="color:#059669; font-weight:700;">✓ JPG Poster Ready & Downloaded!</small>
+            <small style="color:#059669; font-weight:700;">✓ JPG Poster Ready &amp; Downloaded!</small>
           </div>
         </div>
-        <button onclick="closeWaModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:#64748b;">✕</button>
+        <button type="button" onclick="closeWaModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:#64748b;">✕</button>
       </div>
 
       <div class="vw-modal-body">
@@ -513,7 +382,7 @@
       </div>
 
       <div class="vw-modal-footer">
-        <button id="wa-copy-img-btn" class="action-btn-gold" style="flex:1;">📋 Copy Image (Ctrl+V)</button>
+        <button type="button" id="wa-copy-img-btn" class="action-btn-gold" style="flex:1;">📋 Copy Image (Ctrl+V)</button>
         <a id="wa-open-link-btn" href="https://wa.me" target="_blank" class="action-btn-green wa-btn-flex" style="flex:1; text-decoration:none;">
           <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
           Open WhatsApp
@@ -522,6 +391,26 @@
     </div>
   </div>
 
-  <script src="script.js"></script>
+  <!-- Bulletproof Inline Tab Switcher + Cache-Busted Script -->
+  <script>
+    function switchSection(tabName) {
+      var list = ["home", "mf", "nfo", "ncd", "calc"];
+      for (var i = 0; i < list.length; i++) {
+        var el = document.getElementById("section-" + list[i]);
+        var tab = document.getElementById("tab-" + list[i]);
+        if (el) el.style.display = "none";
+        if (tab) tab.classList.remove("active");
+      }
+      var activeSec = document.getElementById("section-" + tabName);
+      var activeTab = document.getElementById("tab-" + tabName);
+      if (activeSec) activeSec.style.display = "block";
+      if (activeTab) activeTab.classList.add("active");
+      if (tabName === "mf" && typeof currentNavHistory !== "undefined" && currentNavHistory.length === 0 && typeof loadSchemeDetails === "function") {
+        loadSchemeDetails("151812");
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  </script>
+  <script src="script.js?v=20261226_final"></script>
 </body>
 </html>
