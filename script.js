@@ -12,11 +12,17 @@ function switchSection(tabName) {
   const activeTab = document.getElementById("tab-" + tabName);
   if (activeSection) activeSection.style.display = "block";
   if (activeTab) activeTab.classList.add("active");
+
+  // Auto-load default fund when Live MF NAV tab opens for the first time
+  if (tabName === "mf" && currentNavHistory.length === 0) {
+    loadSchemeDetails("151812");
+  }
+
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 // ==========================================
-// 1. CACHE & API CONFIGURATION
+// 1. CONFIGURATION & STATE
 // ==========================================
 const WHATSAPP_NUMBER = "919608888804";
 const ARN_NUMBER = "ARN-12345";
@@ -29,6 +35,12 @@ let localNavMap = {};
 let schemeCache = {};
 let currentNavHistory = [];
 let displayedNFOList = [];
+
+// Safe DOM helper (never crashes if an element is missing)
+function setElText(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
 
 // ==================== 1. INITIALIZE SEARCH ====================
 async function initMutualFunds() {
@@ -213,6 +225,27 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
+// Reset all metrics before loading a newly selected fund
+function resetMetricsUI() {
+  const fields = [
+    "latest-nav", "return-max", "week-52-range",
+    "ret-1m", "ret-3m", "ret-6m", "ret-1y", "ret-3y", "ret-5y",
+    "lump-1y", "lump-3y", "lump-5y"
+  ];
+  fields.forEach(id => setElText(id, "—"));
+  setElText("nav-date", "Fetching historical NAV...");
+  setElText("inception-date", "—");
+  const changePill = document.getElementById("daily-change-pill");
+  if (changePill) {
+    changePill.textContent = "Loading...";
+    changePill.classList.remove("neg");
+  }
+  const chartBox = document.getElementById("svg-chart-box");
+  if (chartBox) {
+    chartBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-weight:600;">⏳ Loading NAV Growth Chart...</div>';
+  }
+}
+
 // ==================== 3. LOAD SCHEME DETAILS ====================
 async function loadSchemeDetails(code) {
   code = String(code);
@@ -225,31 +258,28 @@ async function loadSchemeDetails(code) {
     return;
   }
 
+  resetMetricsUI();
+
   const matchedScheme = allSchemes.find(s => String(s.schemeCode) === code);
-  document.getElementById("scheme-name").textContent = matchedScheme ? matchedScheme.schemeName : "Loading scheme data...";
-  document.getElementById("latest-nav").textContent = "Loading…";
+  setElText("scheme-name", matchedScheme ? matchedScheme.schemeName : "Loading scheme data...");
+  setElText("scheme-meta", "Scheme Code: " + code + " · Fetching AMFI history...");
+  setElText("latest-nav", "Loading…");
 
-  if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
-    schemeCache[code] = localNavMap[code];
-    applySchemeData(localNavMap[code]);
-    return;
-  }
-
-  const fallbackTimer = setTimeout(() => {
-    if (localNavMap[code]) {
-      const item = localNavMap[code];
-      const navVal = parseFloat(item.v || item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
-      const navDate = item.d || item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
-      const sCat = item.category || item.scheme_category || (item.meta && item.meta.scheme_category) || "Mutual Fund";
-      const sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
-
-      if (!isNaN(navVal)) {
-        document.getElementById("scheme-meta").textContent = sCat + " · " + sAmc;
-        document.getElementById("latest-nav").textContent = "₹" + navVal.toFixed(4);
-        document.getElementById("nav-date").textContent = "As on " + navDate;
-      }
+  // Show instant latest NAV from local nav_data.json while full history loads from MFAPI
+  if (localNavMap[code]) {
+    const item = localNavMap[code];
+    if (Array.isArray(item.data) && item.data.length > 5) {
+      schemeCache[code] = item;
+      applySchemeData(item);
+      return;
     }
-  }, 3500);
+    const navVal = parseFloat(item.v || item.nav || item.latest_nav);
+    const navDate = item.d || item.date || item.nav_date || "Latest AMFI";
+    if (!isNaN(navVal)) {
+      setElText("latest-nav", "₹" + navVal.toFixed(4));
+      setElText("nav-date", "As of " + navDate + " (Loading chart & returns...)");
+    }
+  }
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -260,21 +290,22 @@ async function loadSchemeDetails(code) {
 
       if (!res.ok) throw new Error("Server busy");
       const json = await res.json();
-      clearTimeout(fallbackTimer);
 
-      if (!json || !json.data || json.data.length === 0) return;
+      if (!json || !Array.isArray(json.data) || json.data.length === 0) {
+        throw new Error("Empty history");
+      }
 
       schemeCache[code] = json;
       applySchemeData(json);
       return;
     } catch (e) {
       if (attempt < 3) {
-        await new Promise(r => setTimeout(r, 1500));
+        await new Promise(r => setTimeout(r, 1200));
       } else {
-        clearTimeout(fallbackTimer);
-        if (!localNavMap[code]) {
-          document.getElementById("latest-nav").textContent = "Slow API";
-          document.getElementById("nav-date").textContent = "Click fund again to retry";
+        setElText("nav-date", "API busy — click fund again to load chart & returns");
+        const chartBox = document.getElementById("svg-chart-box");
+        if (chartBox) {
+          chartBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#dc2626;font-weight:600;">⚠ Slow API response. Please click the fund button again to retry.</div>';
         }
       }
     }
@@ -283,8 +314,17 @@ async function loadSchemeDetails(code) {
 
 function applySchemeData(json) {
   const meta = json.meta || {};
-  document.getElementById("scheme-name").textContent = meta.scheme_name || json.schemeName || json.n || "Mutual Fund Scheme";
-  document.getElementById("scheme-meta").textContent = (meta.scheme_category || "Mutual Fund") + " · " + (meta.fund_house || "AMFI Verified");
+  const schemeCode = meta.scheme_code || json.schemeCode || json.c || "";
+  const isin = meta.isin_growth || meta.isin_div_reinvestment || "";
+  const metaParts = [
+    meta.scheme_category || "Mutual Fund",
+    meta.fund_house || "AMFI Verified",
+    schemeCode ? "Scheme Code: " + schemeCode : "",
+    isin ? "ISIN: " + isin : ""
+  ].filter(Boolean);
+
+  setElText("scheme-name", meta.scheme_name || json.schemeName || json.n || "Mutual Fund Scheme");
+  setElText("scheme-meta", metaParts.join("  |  "));
 
   currentNavHistory = json.data
     .map(d => {
@@ -295,8 +335,10 @@ function applySchemeData(json) {
         nav: parseFloat(d.nav)
       };
     })
-    .filter(d => !isNaN(d.nav))
+    .filter(d => !isNaN(d.nav) && !isNaN(d.dateObj.getTime()))
     .reverse();
+
+  if (currentNavHistory.length === 0) return;
 
   document.querySelectorAll(".range-btn[data-range]").forEach(b => b.classList.remove("active"));
   const defaultBtn = document.querySelector('.range-btn[data-range="1Y"]');
@@ -310,7 +352,8 @@ function getNavDaysAgo(days) {
   const latest = currentNavHistory[currentNavHistory.length - 1];
   const targetTime = latest.dateObj.getTime() - days * 24 * 60 * 60 * 1000;
   let closest = currentNavHistory[0];
-  for (let item of currentNavHistory) {
+  for (let i = 0; i < currentNavHistory.length; i++) {
+    const item = currentNavHistory[i];
     if (item.dateObj.getTime() <= targetTime) closest = item;
     else break;
   }
@@ -323,22 +366,45 @@ function formatPct(val) {
   return sign + val.toFixed(2) + "%";
 }
 
+function setPctWithColor(id, val) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = formatPct(val);
+  if (val === null || isNaN(val)) {
+    el.style.color = "#64748b";
+  } else {
+    el.style.color = val >= 0 ? "#059669" : "#dc2626";
+  }
+}
+
 function calculateMetrics() {
   const latest = currentNavHistory[currentNavHistory.length - 1];
   const first = currentNavHistory[0];
 
-  document.getElementById("latest-nav").textContent = "₹" + latest.nav.toFixed(4);
-  document.getElementById("nav-date").textContent = "As on " + latest.dateStr;
-  document.getElementById("inception-date").textContent = "Since " + first.dateStr;
+  setElText("latest-nav", "₹" + latest.nav.toFixed(4));
+  setElText("nav-date", "As of " + latest.dateStr);
+  setElText("inception-date", "Since " + first.dateStr);
 
+  // Daily Change Pill (+₹0.066 (+0.45%))
+  const prev = currentNavHistory.length > 1 ? currentNavHistory[currentNavHistory.length - 2] : latest;
+  const diff = latest.nav - prev.nav;
+  const diffPct = prev.nav ? (diff / prev.nav) * 100 : 0;
+  const changePill = document.getElementById("daily-change-pill");
+  if (changePill) {
+    const sign = diff >= 0 ? "+" : "";
+    changePill.textContent = (diff >= 0 ? "↗ " : "↘ ") + sign + "₹" + diff.toFixed(3) + " (" + sign + diffPct.toFixed(2) + "%)";
+    changePill.classList.toggle("neg", diff < 0);
+  }
+
+  // 52-Week Low / High
   const oneYearAgoTime = latest.dateObj.getTime() - 365 * 24 * 60 * 60 * 1000;
   const last1YData = currentNavHistory.filter(d => d.dateObj.getTime() >= oneYearAgoTime);
-  const navs1Y = last1YData.map(d => d.nav);
-  document.getElementById("week-52-range").textContent = "₹" + Math.min(...navs1Y).toFixed(2) + " / ₹" + Math.max(...navs1Y).toFixed(2);
+  const navs1Y = (last1YData.length > 0 ? last1YData : currentNavHistory).map(d => d.nav);
+  setElText("week-52-range", "₹" + Math.min(...navs1Y).toFixed(2) + " / ₹" + Math.max(...navs1Y).toFixed(2));
 
   const calcAbs = (days) => {
     const old = getNavDaysAgo(days);
-    if (latest.dateObj.getTime() - old.dateObj.getTime() < days * 0.8 * 86400000) return null;
+    if (latest.dateObj.getTime() - old.dateObj.getTime() < days * 0.75 * 86400000) return null;
     return ((latest.nav - old.nav) / old.nav) * 100;
   };
 
@@ -350,27 +416,36 @@ function calculateMetrics() {
     return (Math.pow(latest.nav / old.nav, 1 / actualYears) - 1) * 100;
   };
 
-  const r1m = calcAbs(30), r3m = calcAbs(90), r6m = calcAbs(180), r1y = calcAbs(365);
-  const r3y = calcCagr(3), r5y = calcCagr(5);
+  const r1m = calcAbs(30);
+  const r3m = calcAbs(90);
+  const r6m = calcAbs(180);
+  const r1y = calcAbs(365);
+  const r3y = calcCagr(3);
+  const r5y = calcCagr(5);
 
   const totalYears = (latest.dateObj - first.dateObj) / (365.25 * 86400000);
   const rMax = totalYears >= 1
     ? (Math.pow(latest.nav / first.nav, 1 / totalYears) - 1) * 100
     : ((latest.nav - first.nav) / first.nav) * 100;
 
-  document.getElementById("top-1y-return").textContent = formatPct(r1y);
-  document.getElementById("return-max").textContent = formatPct(rMax) + (totalYears >= 1 ? " CAGR" : "");
+  setElText("return-max", formatPct(rMax) + (totalYears >= 1 ? " CAGR" : ""));
 
-  document.getElementById("ret-1m").textContent = formatPct(r1m);
-  document.getElementById("ret-3m").textContent = formatPct(r3m);
-  document.getElementById("ret-6m").textContent = formatPct(r6m);
-  document.getElementById("ret-1y").textContent = formatPct(r1y);
-  document.getElementById("ret-3y").textContent = formatPct(r3y);
-  document.getElementById("ret-5y").textContent = formatPct(r5y);
+  // Update Performance Trailing Returns (All 6 periods)
+  setPctWithColor("ret-1m", r1m);
+  setPctWithColor("ret-3m", r3m);
+  setPctWithColor("ret-6m", r6m);
+  setPctWithColor("ret-1y", r1y);
+  setPctWithColor("ret-3y", r3y);
+  setPctWithColor("ret-5y", r5y);
 
+  // Update If You Invested ₹1,00,000 (Lumpsum Value Today)
   const setLump = (id, ret, isCagr, yrs) => {
     const el = document.getElementById(id);
-    if (ret === null) { el.textContent = "—"; return; }
+    if (!el) return;
+    if (ret === null || isNaN(ret)) {
+      el.textContent = "—";
+      return;
+    }
     const val = isCagr ? 100000 * Math.pow(1 + ret / 100, yrs) : 100000 * (1 + ret / 100);
     el.textContent = "₹" + Math.round(val).toLocaleString("en-IN");
   };
@@ -379,7 +454,7 @@ function calculateMetrics() {
   setLump("lump-5y", r5y, true, 5);
 }
 
-// ==================== 4. INTERACTIVE SVG GRAPH ====================
+// ==================== 4. INTERACTIVE SVG GRAPH (1M, 3M, 6M, 1Y, 3Y, 5Y, MAX) ====================
 document.querySelectorAll(".range-btn[data-range]").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".range-btn[data-range]").forEach(b => b.classList.remove("active"));
@@ -395,10 +470,13 @@ function renderSvgGraph(range) {
 
   const latest = currentNavHistory[currentNavHistory.length - 1];
   let days = 365;
-  let titleText = "NAV Growth Graph (1 Year)";
-  if (range === "3Y") { days = 365 * 3; titleText = "NAV Growth Graph (3 Years)"; }
-  if (range === "5Y") { days = 365 * 5; titleText = "NAV Growth Graph (5 Years)"; }
-  if (range === "MAX") { days = 365 * 50; titleText = "NAV Growth Graph (Since Inception)"; }
+  let titleText = "NAV Growth (1 Year)";
+  if (range === "1M") { days = 30; titleText = "NAV Growth (1 Month)"; }
+  if (range === "3M") { days = 90; titleText = "NAV Growth (3 Months)"; }
+  if (range === "6M") { days = 180; titleText = "NAV Growth (6 Months)"; }
+  if (range === "3Y") { days = 365 * 3; titleText = "NAV Growth (3 Years)"; }
+  if (range === "5Y") { days = 365 * 5; titleText = "NAV Growth (5 Years)"; }
+  if (range === "MAX") { days = 365 * 50; titleText = "NAV Growth (Since Inception)"; }
 
   const cutoff = latest.dateObj.getTime() - days * 86400000;
   let data = range === "MAX"
@@ -417,10 +495,12 @@ function renderSvgGraph(range) {
   const periodChange = ((endItem.nav - startItem.nav) / startItem.nav) * 100;
   const sign = periodChange >= 0 ? "+" : "";
   const pctColor = periodChange >= 0 ? "#059669" : "#dc2626";
-  labelEl.innerHTML = titleText + ' &nbsp;•&nbsp; <span style="color:' + pctColor + '">' + sign + periodChange.toFixed(2) + '%</span>';
+  if (labelEl) {
+    labelEl.innerHTML = titleText + ' &nbsp;•&nbsp; <span style="color:' + pctColor + '">' + sign + periodChange.toFixed(2) + '%</span>';
+  }
 
-  const W = 900, H = 250;
-  const padL = 58, padR = 18, padT = 18, padB = 32;
+  const W = 900, H = 220;
+  const padL = 58, padR = 18, padT = 18, padB = 30;
   const chartW = W - padL - padR;
   const chartH = H - padT - padB;
 
@@ -440,13 +520,14 @@ function renderSvgGraph(range) {
 
   const midNav = (minNav + maxNav) / 2;
   const midIdx = Math.floor(data.length / 2);
+  const strokeColor = periodChange >= 0 ? "#059669" : "#dc2626";
 
   container.innerHTML =
     '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%; height:100%; display:block; overflow:visible;">' +
       '<defs>' +
-        '<linearGradient id="vwGoldGrad" x1="0" y1="0" x2="0" y2="1">' +
-          '<stop offset="0%" stop-color="#d4af37" stop-opacity="0.38"/>' +
-          '<stop offset="100%" stop-color="#0a192f" stop-opacity="0.02"/>' +
+        '<linearGradient id="vwChartGrad" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="' + strokeColor + '" stop-opacity="0.28"/>' +
+          '<stop offset="100%" stop-color="' + strokeColor + '" stop-opacity="0.01"/>' +
         '</linearGradient>' +
       '</defs>' +
       '<line x1="' + padL + '" y1="' + padT + '" x2="' + (W - padR) + '" y2="' + padT + '" stroke="#e2e8f0" stroke-dasharray="4"/>' +
@@ -458,8 +539,8 @@ function renderSvgGraph(range) {
       '<text x="' + padL + '" y="' + (H - 8) + '" text-anchor="start" font-size="11" fill="#64748b">' + startItem.dateStr + '</text>' +
       '<text x="' + (padL + chartW / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#64748b">' + data[midIdx].dateStr + '</text>' +
       '<text x="' + (W - padR) + '" y="' + (H - 8) + '" text-anchor="end" font-size="11" fill="#64748b">' + endItem.dateStr + '</text>' +
-      '<path d="' + areaPath + '" fill="url(#vwGoldGrad)"/>' +
-      '<path d="' + linePath + '" fill="none" stroke="#0a192f" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<path d="' + areaPath + '" fill="url(#vwChartGrad)"/>' +
+      '<path d="' + linePath + '" fill="none" stroke="' + strokeColor + '" stroke-width="2.8" stroke-linejoin="round"/>' +
       '<circle cx="' + points[points.length - 1].x + '" cy="' + points[points.length - 1].y + '" r="4.5" fill="#d4af37" stroke="#0a192f" stroke-width="2"/>' +
     '</svg>';
 }
@@ -548,7 +629,7 @@ if (downloadBtn) {
     ctx.fillText(name.slice(0, 58), 40, 156);
     ctx.fillStyle = "#64748b";
     ctx.font = "15px sans-serif";
-    ctx.fillText(meta, 40, 182);
+    ctx.fillText(meta.slice(0, 82), 40, 182);
 
     const drawBox = (x, y, w, h, title, val) => {
       ctx.fillStyle = "#ffffff";
@@ -763,10 +844,7 @@ async function renderOpportunities() {
       })
       .filter(nfo => nfo.dynamicStatus !== "CLOSED");
 
-    const homeNfoCount = document.getElementById("home-nfo-count");
-    if (homeNfoCount) {
-      homeNfoCount.textContent = displayedNFOList.length + " Active & Upcoming NFOs";
-    }
+    setElText("home-nfo-count", displayedNFOList.length + " Active & Upcoming NFOs");
 
     nfoGrid.innerHTML = displayedNFOList.map(nfo => {
       const msg = encodeURIComponent("Hello Vijora Wealth, I would like details on investing in the *" + nfo.name + "* NFO.");
@@ -984,9 +1062,9 @@ function updateCalculator() {
   const rate = parseFloat(document.getElementById("calc-rate").value);
   const years = parseInt(document.getElementById("calc-years").value, 10);
 
-  document.getElementById("calc-amount-display").textContent = "₹" + amount.toLocaleString("en-IN");
-  document.getElementById("calc-rate-display").textContent = rate + "%";
-  document.getElementById("calc-years-display").textContent = years + " Years";
+  setElText("calc-amount-display", "₹" + amount.toLocaleString("en-IN"));
+  setElText("calc-rate-display", rate + "%");
+  setElText("calc-years-display", years + " Years");
 
   let invested = 0;
   let totalValue = 0;
@@ -1002,9 +1080,9 @@ function updateCalculator() {
   }
 
   const gain = totalValue - invested;
-  document.getElementById("calc-invested").textContent = "₹" + Math.round(invested).toLocaleString("en-IN");
-  document.getElementById("calc-gain").textContent = "₹" + Math.round(gain).toLocaleString("en-IN");
-  document.getElementById("calc-total").textContent = "₹" + Math.round(totalValue).toLocaleString("en-IN");
+  setElText("calc-invested", "₹" + Math.round(invested).toLocaleString("en-IN"));
+  setElText("calc-gain", "₹" + Math.round(gain).toLocaleString("en-IN"));
+  setElText("calc-total", "₹" + Math.round(totalValue).toLocaleString("en-IN"));
 }
 
 function shareCalcOnWhatsApp() {
