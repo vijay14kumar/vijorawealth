@@ -570,7 +570,7 @@ function loadBrandLogo() {
     img.crossOrigin = "anonymous";
     img.onload = function() { resolve(img); };
     img.onerror = function() { resolve(null); };
-    img.src = "./logo.jpg";
+    img.src = "./logo.svg";
   });
 }
 
@@ -686,7 +686,7 @@ async function buildMfReportCanvas() {
 
   ctx.fillStyle = "#0b192c";
   ctx.font = "bold 15px sans-serif";
-  ctx.fillText("Contact Vijora Wealth (" + ARN_NUMBER + ") for SIP, Lumpsum, NFO & NCD Advisory  |  www.vijorawealth.com", 40, 480);
+  ctx.fillText("Contact Vijora Wealth (" + ARN_NUMBER + ") for SIP, Lumpsum, NFO & NCD Advisory  |  vijorawealth.com", 40, 480);
 
   return { canvas: canvas, name: name };
 }
@@ -968,7 +968,7 @@ async function exportCalcPoster(isShare) {
   ctx.fillRect(0, 448, 900, 72);
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 14px sans-serif";
-  ctx.fillText("Vijora Wealth (" + ARN_NUMBER + ")  |  📞 +91 96088 88804  |  ✉ " + CONTACT_EMAIL + "  |  🌐 www.vijorawealth.com", 40, 480);
+  ctx.fillText("Vijora Wealth (" + ARN_NUMBER + ")  |  📞 +91 96088 88804  |  ✉ " + CONTACT_EMAIL + "  |  🌐 vijorawealth.com", 40, 480);
   ctx.fillStyle = "#d4af37";
   ctx.font = "12px sans-serif";
   ctx.fillText("Note: Returns are illustrative based on assumed rate of return. Mutual Fund investments are subject to market risks.", 40, 502);
@@ -990,7 +990,7 @@ function getSafeLogoImage() {
     var img = new Image();
     img.onload = function() { resolve(img); };
     img.onerror = function() { resolve(null); };
-    img.src = "logo.jpg";
+    img.src = "logo.svg";
   });
 }
 
@@ -1083,7 +1083,7 @@ async function downloadAllNfoPoster(isShare) {
   ctx.fillRect(0, fy, canvas.width, 115);
   ctx.fillStyle = "#f7e488";
   ctx.font = "bold 18px sans-serif";
-  ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | www.vijorawealth.com", 48, fy + 48);
+  ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | vijorawealth.com", 48, fy + 48);
   ctx.fillStyle = "#94a3b8";
   ctx.font = "13px sans-serif";
   ctx.fillText("Mutual Fund investments are subject to market risks. Read all scheme related documents carefully.", 48, fy + 82);
@@ -1139,7 +1139,7 @@ async function downloadAllNcdPoster(isShare) {
   ctx.fillRect(0, fy, canvas.width, 115);
   ctx.fillStyle = "#f7e488";
   ctx.font = "bold 18px sans-serif";
-  ctx.fillText("Apply for NCDs with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | www.vijorawealth.com", 48, fy + 48);
+  ctx.fillText("Apply for NCDs with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | vijorawealth.com", 48, fy + 48);
   ctx.fillStyle = "#94a3b8";
   ctx.font = "13px sans-serif";
   ctx.fillText("Corporate NCD investments are subject to credit and market risks. Read offer documents carefully.", 48, fy + 82);
