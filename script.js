@@ -983,3 +983,167 @@ document.addEventListener("DOMContentLoaded", function() {
   updateCalculator();
   loadSchemeDetails("151812");
 });
+
+// ==================== 10. SAFE NFO & NCD JPG POSTERS (NO TAINTED CANVAS) ====================
+function getSafeLogoImage() {
+  return new Promise(function(resolve) {
+    var img = new Image();
+    img.onload = function() { resolve(img); };
+    img.onerror = function() { resolve(null); };
+    img.src = "logo.png";
+  });
+}
+
+function safeExportCanvas(canvas, filename, captionText, isShare) {
+  var dataUrl = "";
+  try {
+    dataUrl = canvas.toDataURL("image/jpeg", 0.95);
+  } catch (e) {
+    alert("Poster export blocked by browser security.");
+    return;
+  }
+
+  if (!isShare) {
+    var link = document.createElement("a");
+    link.download = filename;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return;
+  }
+
+  canvas.toBlob(async function(blob) {
+    if (blob && navigator.canShare) {
+      var file = new File([blob], filename, { type: "image/jpeg" });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: "Vijora Wealth", text: captionText });
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
+    }
+    var link = document.createElement("a");
+    link.download = filename;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.open(WA_HOST + "/?text=" + encodeURIComponent(captionText), "_blank");
+  }, "image/jpeg", 0.95);
+}
+
+async function downloadAllNfoPoster(isShare) {
+  var list = (typeof displayedNFOList !== "undefined" && displayedNFOList.length > 0) ? displayedNFOList : activeNFOs;
+  var canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 340 + list.length * 120;
+  var ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f4f7fb";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, 0, canvas.width, 175);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, 175, canvas.width, 6);
+
+  var logoImg = await getSafeLogoImage();
+  drawLogoOnCanvas(ctx, logoImg, 48, 32, 86);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 34px sans-serif";
+  ctx.fillText("VIJORA WEALTH", 152, 72);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText("LATEST NEW FUND OFFERS (NFO)  |  " + ARN_NUMBER, 152, 106);
+
+  list.forEach(function(nfo, i) {
+    var y = 200 + i * 120;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(48, y, 984, 104);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeRect(48, y, 984, 104);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(48, y, 7, 104);
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(nfo.name, 72, y + 36);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "15px sans-serif";
+    ctx.fillText(nfo.amc + " | " + nfo.category, 72, y + 62);
+    ctx.fillStyle = "#059669";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("Open: " + nfo.openDate + " | Close: " + nfo.closeDate + " | Min: " + nfo.minInvest, 72, y + 86);
+  });
+
+  var fy = canvas.height - 115;
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, fy, canvas.width, 115);
+  ctx.fillStyle = "#f7e488";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | vijorawealth.com", 48, fy + 48);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "13px sans-serif";
+  ctx.fillText("Mutual Fund investments are subject to market risks. Read all scheme related documents carefully.", 48, fy + 82);
+
+  safeExportCanvas(canvas, "Vijora_Wealth_Latest_NFOs.jpg", "VIJORA WEALTH (" + ARN_NUMBER + ") - Latest Active NFOs", !!isShare);
+}
+
+async function downloadAllNcdPoster(isShare) {
+  var list = (typeof displayedNCDList !== "undefined" && displayedNCDList.length > 0) ? displayedNCDList : fallbackNCDs;
+  var canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 340 + list.length * 120;
+  var ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f4f7fb";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, 0, canvas.width, 175);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, 175, canvas.width, 6);
+
+  var logoImg = await getSafeLogoImage();
+  drawLogoOnCanvas(ctx, logoImg, 48, 32, 86);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 34px sans-serif";
+  ctx.fillText("VIJORA WEALTH", 152, 72);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText("HIGH-YIELD CORPORATE NCDs  |  " + ARN_NUMBER, 152, 106);
+
+  list.forEach(function(ncd, i) {
+    var y = 200 + i * 120;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(48, y, 984, 104);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeRect(48, y, 984, 104);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(48, y, 7, 104);
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(ncd.name, 72, y + 36);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "15px sans-serif";
+    ctx.fillText("Rating: " + ncd.rating + " | " + ncd.security + " | Payout: " + ncd.payout, 72, y + 62);
+    ctx.fillStyle = "#059669";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("Coupon: " + ncd.coupon + " | Maturity: " + ncd.maturityDate + " | Min: " + ncd.minInvest, 72, y + 86);
+  });
+
+  var fy = canvas.height - 115;
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, fy, canvas.width, 115);
+  ctx.fillStyle = "#f7e488";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText("Apply for NCDs with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | vijorawealth.com", 48, fy + 48);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "13px sans-serif";
+  ctx.fillText("Corporate NCD investments are subject to credit and market risks. Read offer documents carefully.", 48, fy + 82);
+
+  safeExportCanvas(canvas, "Vijora_Wealth_High_Yield_NCDs.jpg", "VIJORA WEALTH (" + ARN_NUMBER + ") - High-Yield Corporate NCDs", !!isShare);
+}
+
