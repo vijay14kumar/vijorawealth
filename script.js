@@ -87,7 +87,7 @@ async function handlePosterExport(canvas, filename, captionText, isShare) {
 
     if (modal && previewImg && openLink) {
       previewImg.src = dataUrl;
-      openLink.href = `${WA_HOST}/?text=${encodeURIComponent(captionText)}`;
+      openLink.href = `\({WA_HOST}/?text=\){encodeURIComponent(captionText)}`;
       modal.style.display = "flex";
 
       if (copyBtn) {
@@ -127,7 +127,7 @@ async function initMutualFunds() {
 
   if (allSchemes.length > 0) {
     if (statusEl) {
-      statusEl.textContent = `✓ Live Search Ready! (${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
+      statusEl.textContent = `✓ Live Search Ready! (\${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
       statusEl.style.color = "#059669";
     }
     return;
@@ -140,7 +140,7 @@ async function initMutualFunds() {
       if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
         mergeSchemeLists(parsed.data);
         if (statusEl) {
-          statusEl.textContent = `✓ Live Search Ready! (${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
+          statusEl.textContent = `✓ Live Search Ready! (\${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
           statusEl.style.color = "#059669";
         }
         return;
@@ -156,7 +156,7 @@ async function initMutualFunds() {
       if (Array.isArray(data) && data.length > 5000) {
         mergeSchemeLists(data);
         if (statusEl) {
-          statusEl.textContent = `✓ Live Search Ready! (${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
+          statusEl.textContent = `✓ Live Search Ready! (\${allSchemes.length.toLocaleString()} Schemes) Type the fund name.`;
           statusEl.style.color = "#059669";
         }
         try {
@@ -251,15 +251,15 @@ if (searchInput && dropdown) {
       return;
     }
 
-    dropdown.innerHTML = `<div class="search-item">🔍 Searching "${query}"...</div>`;
+    dropdown.innerHTML = `<div class="search-item">🔍 Searching "\${query}"...</div>`;
     dropdown.style.display = "block";
 
     searchTimeout = setTimeout(async () => {
       try {
-        const res = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(query)}`);
+        const res = await fetch(`\({MF_HOST}/search?q=\){encodeURIComponent(query)}`);
         let apiMatches = await res.json();
         if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
-          const res2 = await fetch(`${MF_HOST}/search?q=${encodeURIComponent(words[0])}`);
+          const res2 = await fetch(`\({MF_HOST}/search?q=\){encodeURIComponent(words[0])}`);
           const broad = await res2.json();
           apiMatches = broad.filter(s => words.every(w => s.schemeName.toLowerCase().includes(w)));
         }
@@ -277,105 +277,8 @@ function renderSearchDropdown(list) {
     dropdown.innerHTML = `<div class="search-item">No scheme found — please check the spelling</div>`;
   } else {
     dropdown.innerHTML = list
-      .map(m => `<div class="search-item" onclick="selectScheme('${m.schemeCode}')">${m.schemeName}</div>`)
-      .join("");
-  }
-  dropdown.style.display = "block";
-}
-
-document.addEventListener("click", (e) => {
-  if (dropdown && !e.target.closest(".search-wrapper")) dropdown.style.display = "none";
-});
-
-function selectScheme(code) {
-  if (dropdown) dropdown.style.display = "none";
-  if (searchInput) searchInput.value = "";
-  loadSchemeDetails(code);
-}
-
-function selectQuickFund(code) {
-  loadSchemeDetails(code);
-}
-
-// ==================== 5. LOAD SCHEME DETAILS ====================
-async function loadSchemeDetails(code) {
-  code = String(code);
-
-  const reportBox = document.getElementById("scheme-report-area");
-  if (reportBox) reportBox.style.display = "block";
-
-  if (schemeCache[code]) {
-    applySchemeData(schemeCache[code]);
-    return;
-  }
-
-  const matchedScheme = allSchemes.find(s => String(s.schemeCode) === code);
-  setElText("scheme-name", matchedScheme ? matchedScheme.schemeName : "Loading scheme data...");
-  setElText("latest-nav", "Loading…");
-
-  if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
-    schemeCache[code] = localNavMap[code];
-    applySchemeData(localNavMap[code]);
-    return;
-  }
-
-  const fallbackTimer = setTimeout(() => {
-    if (localNavMap[code]) {
-      const item = localNavMap[code];
-      const navVal = parseFloat(item.v || item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
-      const navDate = item.d || item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
-      const sCat = item.category || item.scheme_category || (item.meta && item.meta.scheme_category) || "Mutual Fund";
-      const sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
-
-      if (!isNaN(navVal)) {
-        setElText("scheme-meta", `${sCat} · ${sAmc}`);
-        setElText("latest-nav", `₹${navVal.toFixed(4)}`);
-        setElText("nav-date", `As on ${navDate} (GitHub Cache)`);
-      }
-    }
-  }, 2500);
-
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 25000);
-      const res = await fetch(`${MF_HOST}/${code}`, { signal: controller.signal });
-      clearTimeout(timer);
-
-      if (!res.ok) throw new Error("Server busy");
-      const json = await res.json();
-      clearTimeout(fallbackTimer);
-
-      if (!json || !json.data || json.data.length === 0) return;
-
-      schemeCache[code] = json;
-      applySchemeData(json);
-      return;
-    } catch (e) {
-      if (attempt < 3) {
-        await new Promise(r => setTimeout(r, 1500));
-      } else {
-        clearTimeout(fallbackTimer);
-        if (!localNavMap[code]) {
-          setElText("latest-nav", "Slow API");
-          setElText("nav-date", "Click fund again to retry");
-        }
-      }
-    }
-  }
-}
-
-function applySchemeData(json) {
-  const meta = json.meta || {};
-  setElText("scheme-name", meta.scheme_name || json.schemeName || json.n || "Mutual Fund Scheme");
-  setElText("scheme-meta", `${meta.scheme_category || "Mutual Fund"} · ${meta.fund_house || "AMFI Verified"}`);
-
-  currentNavHistory = json.data
-    .map(d => {
-      const [dd, mm, yyyy] = d.date.split("-");
-      return {
-        dateStr: d.date,
-        dateObj: new Date(`${yyyy}-${mm}-${dd}`),
+      .map(m => `<div class="search-item" onclick="selectScheme('\${m.schemeCode}')">\({m.schemeName}</div>`) .join(""); } dropdown.style.display = "block"; }  document.addEventListener("click", (e) => { if (dropdown && !e.target.closest(".search-wrapper")) dropdown.style.display = "none"; });  function selectScheme(code) { if (dropdown) dropdown.style.display = "none"; if (searchInput) searchInput.value = ""; loadSchemeDetails(code); }  function selectQuickFund(code) { loadSchemeDetails(code); }  // ==================== 5. LOAD SCHEME DETAILS ==================== async function loadSchemeDetails(code) { code = String(code);  const reportBox = document.getElementById("scheme-report-area"); if (reportBox) reportBox.style.display = "block";  if (schemeCache[code]) { applySchemeData(schemeCache[code]); return; }  const matchedScheme = allSchemes.find(s => String(s.schemeCode) === code); setElText("scheme-name", matchedScheme ? matchedScheme.schemeName : "Loading scheme data..."); setElText("latest-nav", "Loading…");  if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) { schemeCache[code] = localNavMap[code]; applySchemeData(localNavMap[code]); return; }  const fallbackTimer = setTimeout(() => { if (localNavMap[code]) { const item = localNavMap[code]; const navVal = parseFloat(item.v \vert{}\vert{} item.nav \vert{}\vert{} item.latest_nav \vert{}\vert{} (item.data && item.data[0] && item.data[0].nav)); const navDate = item.d \vert{}\vert{} item.date \vert{}\vert{} item.nav_date \vert{}\vert{} (item.data && item.data[0] && item.data[0].date) \vert{}\vert{} "Latest AMFI"; const sCat = item.category \vert{}\vert{} item.scheme_category \vert{}\vert{} (item.meta && item.meta.scheme_category) \vert{}\vert{} "Mutual Fund"; const sAmc = item.amc \vert{}\vert{} item.fund_house \vert{}\vert{} (item.meta && item.meta.fund_house) \vert{}\vert{} "AMFI Verified";  if (!isNaN(navVal)) { setElText("scheme-meta", `\){sCat} · \({sAmc}`); setElText("latest-nav", `₹\){navVal.toFixed(4)}`);
+        setElText("nav-date", `As on \({navDate} (GitHub Cache)`); } } }, 2500);  for (let attempt = 1; attempt <= 3; attempt++) { try { const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 25000); const res = await fetch(`\){MF_HOST}/\({code}`, { signal: controller.signal }); clearTimeout(timer);  if (!res.ok) throw new Error("Server busy"); const json = await res.json(); clearTimeout(fallbackTimer);  if (!json \vert{}\vert{} !json.data \vert{}\vert{} json.data.length === 0) return;  schemeCache[code] = json; applySchemeData(json); return; } catch (e) { if (attempt < 3) { await new Promise(r => setTimeout(r, 1500)); } else { clearTimeout(fallbackTimer); if (!localNavMap[code]) { setElText("latest-nav", "Slow API"); setElText("nav-date", "Click fund again to retry"); } } } } }  function applySchemeData(json) { const meta = json.meta \vert{}\vert{} {}; setElText("scheme-name", meta.scheme_name \vert{}\vert{} json.schemeName \vert{}\vert{} json.n \vert{}\vert{} "Mutual Fund Scheme"); setElText("scheme-meta", `\){meta.scheme_category || "Mutual Fund"} · \({meta.fund_house \vert{}\vert{} "AMFI Verified"}`);  currentNavHistory = json.data .map(d => { const [dd, mm, yyyy] = d.date.split("-"); return { dateStr: d.date, dateObj: new Date(`\){yyyy}-mm-{dd}`),
         nav: parseFloat(d.nav)
       };
     })
@@ -404,31 +307,22 @@ function getNavDaysAgo(days) {
 function formatPct(val) {
   if (val === null || isNaN(val)) return "—";
   const sign = val >= 0 ? "+" : "";
-  return `${sign}${val.toFixed(2)}%`;
+  return `sign{val.toFixed(2)}%`;
 }
 
 function calculateMetrics() {
   const latest = currentNavHistory[currentNavHistory.length - 1];
   const first = currentNavHistory[0];
 
-  setElText("latest-nav", `₹${latest.nav.toFixed(4)}`);
-  setElText("nav-date", `As on ${latest.dateStr}`);
-  setElText("inception-date", `Since ${first.dateStr}`);
-
-  const prev = currentNavHistory.length > 1 ? currentNavHistory[currentNavHistory.length - 2] : latest;
-  const diff = latest.nav - prev.nav;
-  const diffPct = prev.nav ? (diff / prev.nav) * 100 : 0;
-  const changePill = document.getElementById("daily-change-pill");
-  if (changePill) {
-    const sign = diff >= 0 ? "+" : "";
-    changePill.textContent = `${diff >= 0 ? "↗ " : "↘ "}${sign}₹${diff.toFixed(3)} (${sign}${diffPct.toFixed(2)}%)`;
+  setElText("latest-nav", `₹\({latest.nav.toFixed(4)}`); setElText("nav-date", `As on \){latest.dateStr}`);
+  setElText("inception-date", `Since \({first.dateStr}`);  const prev = currentNavHistory.length > 1 ? currentNavHistory[currentNavHistory.length - 2] : latest; const diff = latest.nav - prev.nav; const diffPct = prev.nav ? (diff / prev.nav) * 100 : 0; const changePill = document.getElementById("daily-change-pill"); if (changePill) { const sign = diff >= 0 ? "+" : ""; changePill.textContent = `\){diff >= 0 ? "↗ " : "↘ "}sign₹{diff.toFixed(3)} (sign{diffPct.toFixed(2)}%)`;
     changePill.classList.toggle("neg", diff < 0);
   }
 
   const oneYearAgoTime = latest.dateObj.getTime() - 365 * 24 * 60 * 60 * 1000;
   const last1YData = currentNavHistory.filter(d => d.dateObj.getTime() >= oneYearAgoTime);
   const navs1Y = (last1YData.length > 0 ? last1YData : currentNavHistory).map(d => d.nav);
-  setElText("week-52-range", `₹${Math.min(...navs1Y).toFixed(2)} / ₹${Math.max(...navs1Y).toFixed(2)}`);
+  setElText("week-52-range", `₹Math.min(...navs1Y).toFixed(2) / ₹{Math.max(...navs1Y).toFixed(2)}`);
 
   const calcAbs = (days) => {
     const old = getNavDaysAgo(days);
@@ -453,7 +347,7 @@ function calculateMetrics() {
     : ((latest.nav - first.nav) / first.nav) * 100;
 
   setElText("top-1y-return", formatPct(r1y));
-  setElText("return-max", `${formatPct(rMax)} ${totalYears >= 1 ? "CAGR" : ""}`);
+  setElText("return-max", `formatPct(rMax) {totalYears >= 1 ? "CAGR" : ""}`);
 
   setElText("ret-1m", formatPct(r1m));
   setElText("ret-3m", formatPct(r3m));
@@ -467,55 +361,7 @@ function calculateMetrics() {
     if (!el) return;
     if (ret === null) { el.textContent = "—"; return; }
     const val = isCagr ? 100000 * Math.pow(1 + ret / 100, yrs) : 100000 * (1 + ret / 100);
-    el.textContent = `₹${Math.round(val).toLocaleString("en-IN")}`;
-  };
-  setLump("lump-1y", r1y, false, 1);
-  setLump("lump-3y", r3y, true, 3);
-  setLump("lump-5y", r5y, true, 5);
-}
-
-// ==================== 6. INTERACTIVE SVG GRAPH ====================
-document.querySelectorAll(".range-btn[data-range]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".range-btn[data-range]").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    renderSvgGraph(btn.dataset.range);
-  });
-});
-
-function renderSvgGraph(range) {
-  const container = document.getElementById("svg-chart-box");
-  const labelEl = document.getElementById("chart-range-label");
-  if (!container || currentNavHistory.length === 0) return;
-
-  const latest = currentNavHistory[currentNavHistory.length - 1];
-  let days = 365;
-  let titleText = "NAV Growth Graph (1 Year)";
-  if (range === "1M") { days = 30; titleText = "NAV Growth Graph (1 Month)"; }
-  if (range === "3M") { days = 90; titleText = "NAV Growth Graph (3 Months)"; }
-  if (range === "6M") { days = 180; titleText = "NAV Growth Graph (6 Months)"; }
-  if (range === "3Y") { days = 365 * 3; titleText = "NAV Growth Graph (3 Years)"; }
-  if (range === "5Y") { days = 365 * 5; titleText = "NAV Growth Graph (5 Years)"; }
-  if (range === "MAX") { days = 365 * 50; titleText = "NAV Growth Graph (Since Inception)"; }
-
-  const cutoff = latest.dateObj.getTime() - days * 86400000;
-  let data = range === "MAX"
-    ? currentNavHistory
-    : currentNavHistory.filter(d => d.dateObj.getTime() >= cutoff);
-
-  if (data.length < 2) data = currentNavHistory;
-
-  if (data.length > 140) {
-    const step = Math.ceil(data.length / 140);
-    data = data.filter((_, idx) => idx % step === 0 || idx === data.length - 1);
-  }
-
-  const startItem = data[0];
-  const endItem = data[data.length - 1];
-  const periodChange = ((endItem.nav - startItem.nav) / startItem.nav) * 100;
-  const sign = periodChange >= 0 ? "+" : "";
-  if (labelEl) {
-    labelEl.innerHTML = `${titleText} &nbsp;•&nbsp; <span style="color:${periodChange >= 0 ? '#059669' : '#dc2626'}">${sign}${periodChange.toFixed(2)}%</span>`;
+    el.textContent = `₹\({Math.round(val).toLocaleString("en-IN")}`; }; setLump("lump-1y", r1y, false, 1); setLump("lump-3y", r3y, true, 3); setLump("lump-5y", r5y, true, 5); }  // ==================== 6. INTERACTIVE SVG GRAPH ==================== document.querySelectorAll(".range-btn[data-range]").forEach(btn => { btn.addEventListener("click", () => { document.querySelectorAll(".range-btn[data-range]").forEach(b => b.classList.remove("active")); btn.classList.add("active"); renderSvgGraph(btn.dataset.range); }); });  function renderSvgGraph(range) { const container = document.getElementById("svg-chart-box"); const labelEl = document.getElementById("chart-range-label"); if (!container \vert{}\vert{} currentNavHistory.length === 0) return;  const latest = currentNavHistory[currentNavHistory.length - 1]; let days = 365; let titleText = "NAV Growth Graph (1 Year)"; if (range === "1M") { days = 30; titleText = "NAV Growth Graph (1 Month)"; } if (range === "3M") { days = 90; titleText = "NAV Growth Graph (3 Months)"; } if (range === "6M") { days = 180; titleText = "NAV Growth Graph (6 Months)"; } if (range === "3Y") { days = 365 * 3; titleText = "NAV Growth Graph (3 Years)"; } if (range === "5Y") { days = 365 * 5; titleText = "NAV Growth Graph (5 Years)"; } if (range === "MAX") { days = 365 * 50; titleText = "NAV Growth Graph (Since Inception)"; }  const cutoff = latest.dateObj.getTime() - days * 86400000; let data = range === "MAX" ? currentNavHistory : currentNavHistory.filter(d => d.dateObj.getTime() >= cutoff);  if (data.length < 2) data = currentNavHistory;  if (data.length > 140) { const step = Math.ceil(data.length / 140); data = data.filter((_, idx) => idx \% step === 0 \vert{}\vert{} idx === data.length - 1); }  const startItem = data[0]; const endItem = data[data.length - 1]; const periodChange = ((endItem.nav - startItem.nav) / startItem.nav) * 100; const sign = periodChange >= 0 ? "+" : ""; if (labelEl) { labelEl.innerHTML = `\){titleText} &nbsp;•&nbsp; <span style="color:\${periodChange >= 0 ? '#059669' : '#dc2626'}">sign{periodChange.toFixed(2)}%</span>`;
   }
 
   const W = 900, H = 220;
@@ -534,31 +380,30 @@ function renderSvgGraph(range) {
     return { x, y };
   });
 
-  const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-  const areaPath = `${linePath} L${points[points.length - 1].x.toFixed(1)},${padT + chartH} L${points[0].x.toFixed(1)},${padT + chartH} Z`;
+  const linePath = points.map((p, i) => `i === 0 ? "M" : "L"{p.x.toFixed(1)},\({p.y.toFixed(1)}`).join(" "); const areaPath = `\){linePath} L\({points[points.length - 1].x.toFixed(1)},\){padT + chartH} L\({points[0].x.toFixed(1)},\){padT + chartH} Z`;
   const midNav = (minNav + maxNav) / 2;
   const midIdx = Math.floor(data.length / 2);
 
   container.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%; height:100%; display:block; overflow:visible;">
+    <svg viewBox="0 0 W {H}" preserveAspectRatio="none" style="width:100%; height:100%; display:block; overflow:visible;">
       <defs>
         <linearGradient id="vwGoldGrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#d4af37" stop-opacity="0.38"/>
           <stop offset="100%" stop-color="#0b192c" stop-opacity="0.02"/>
         </linearGradient>
       </defs>
-      <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="4"/>
-      <line x1="${padL}" y1="${padT + chartH / 2}" x2="${W - padR}" y2="${padT + chartH / 2}" stroke="#e2e8f0" stroke-dasharray="4"/>
-      <line x1="${padL}" y1="${padT + chartH}" x2="${W - padR}" y2="${padT + chartH}" stroke="#cbd5e1"/>
-      <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" font-size="11" fill="#64748b">₹${maxNav.toFixed(1)}</text>
-      <text x="${padL - 8}" y="${padT + chartH / 2 + 4}" text-anchor="end" font-size="11" fill="#64748b">₹${midNav.toFixed(1)}</text>
-      <text x="${padL - 8}" y="${padT + chartH}" text-anchor="end" font-size="11" fill="#64748b">₹${minNav.toFixed(1)}</text>
-      <text x="${padL}" y="${H - 8}" text-anchor="start" font-size="11" fill="#64748b">${startItem.dateStr}</text>
-      <text x="${padL + chartW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#64748b">${data[midIdx].dateStr}</text>
-      <text x="${W - padR}" y="${H - 8}" text-anchor="end" font-size="11" fill="#64748b">${endItem.dateStr}</text>
-      <path d="${areaPath}" fill="url(#vwGoldGrad)"/>
-      <path d="${linePath}" fill="none" stroke="#0b192c" stroke-width="2.6" stroke-linejoin="round"/>
-      <circle cx="${points[points.length - 1].x}" cy="${points[points.length - 1].y}" r="4.5" fill="#d4af37" stroke="#0b192c" stroke-width="2"/>
+      <line x1="padL" y1="{padT}" x2="W - padR" y2="{padT}" stroke="#e2e8f0" stroke-dasharray="4"/>
+      <line x1="padL" y1="{padT + chartH / 2}" x2="W - padR" y2="{padT + chartH / 2}" stroke="#e2e8f0" stroke-dasharray="4"/>
+      <line x1="padL" y1="{padT + chartH}" x2="W - padR" y2="{padT + chartH}" stroke="#cbd5e1"/>
+      <text x="\${padL - 8}" y="\({padT + 4}" text-anchor="end" font-size="11" fill="#64748b">₹\){maxNav.toFixed(1)}</text>
+      <text x="\${padL - 8}" y="\({padT + chartH / 2 + 4}" text-anchor="end" font-size="11" fill="#64748b">₹\){midNav.toFixed(1)}</text>
+      <text x="\${padL - 8}" y="\({padT + chartH}" text-anchor="end" font-size="11" fill="#64748b">₹\){minNav.toFixed(1)}</text>
+      <text x="\${padL}" y="\({H - 8}" text-anchor="start" font-size="11" fill="#64748b">\){startItem.dateStr}</text>
+      <text x="\${padL + chartW / 2}" y="\({H - 8}" text-anchor="middle" font-size="11" fill="#64748b">\){data[midIdx].dateStr}</text>
+      <text x="\${W - padR}" y="\({H - 8}" text-anchor="end" font-size="11" fill="#64748b">\){endItem.dateStr}</text>
+      <path d="\${areaPath}" fill="url(#vwGoldGrad)"/>
+      <path d="\${linePath}" fill="none" stroke="#0b192c" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="\({points[points.length - 1].x}" cy="\){points[points.length - 1].y}" r="4.5" fill="#d4af37" stroke="#0b192c" stroke-width="2"/>
     </svg>
   `;
 }
@@ -642,7 +487,7 @@ function buildMfReportCanvas() {
     ctx.fillText(val, x + 18, y + 70);
   };
 
-  drawBox(40, 212, 260, 100, `Latest NAV (${navDate})`, nav);
+  drawBox(40, 212, 260, 100, `Latest NAV (\${navDate})`, nav);
   drawBox(320, 212, 260, 100, "1 Year Return", r1y);
   drawBox(600, 212, 260, 100, "Since Inception", rMax);
   drawBox(40, 330, 400, 95, "3 Years CAGR Return", r3y);
@@ -652,7 +497,7 @@ function buildMfReportCanvas() {
   ctx.fillRect(0, 465, 900, 75);
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 14px sans-serif";
-  ctx.fillText(`Vijora Wealth (${ARN_NUMBER})  |  📞 +91 96088 88804  |  ✉ ${CONTACT_EMAIL}`, 40, 496);
+  ctx.fillText(`Vijora Wealth (\({ARN_NUMBER})  \vert{}  📞 +91 96088 88804  \vert{}  ✉ \){CONTACT_EMAIL}`, 40, 496);
   ctx.fillStyle = "#d4af37";
   ctx.font = "12px sans-serif";
   ctx.fillText("Mutual Fund investments are subject to market risks. Read all scheme related documents carefully.", 40, 520);
@@ -664,18 +509,8 @@ const downloadBtn = document.getElementById("download-jpg-btn");
 if (downloadBtn) {
   downloadBtn.addEventListener("click", () => {
     const { canvas, name } = buildMfReportCanvas();
-    handlePosterExport(canvas, `${name.replace(/[^a-z0-9]/gi, "_")}_VijoraWealth.jpg`, "", false);
-  });
-}
-
-const waShareBtn = document.getElementById("whatsapp-share-btn");
-if (waShareBtn) {
-  waShareBtn.addEventListener("click", () => {
-    const { canvas, name } = buildMfReportCanvas();
-    handlePosterExport(
-      canvas,
-      `${name.replace(/[^a-z0-9]/gi, "_")}_VijoraWealth.jpg`,
-      `Vijora Wealth (${ARN_NUMBER}) - ${name}`,
+    handlePosterExport(canvas, `\({name.replace(/[^a-z0-9]/gi, "_")}_VijoraWealth.jpg`, "", false); }); }  const waShareBtn = document.getElementById("whatsapp-share-btn"); if (waShareBtn) { waShareBtn.addEventListener("click", () => { const { canvas, name } = buildMfReportCanvas(); handlePosterExport( canvas, `\){name.replace(/[^a-z0-9]/gi, "_")}_VijoraWealth.jpg`,
+      `Vijora Wealth (\({ARN_NUMBER}) -\){name}`,
       true
     );
   });
@@ -700,23 +535,7 @@ const fallbackNCDs = [
 
 async function fetchManualNCDs() {
   try {
-    const res = await fetch(`./ncds.json?t=${Date.now()}`);
-    if (!res.ok) return fallbackNCDs;
-    const json = await res.json();
-    const customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
-    if (customList.length === 0) return fallbackNCDs;
-
-    return customList.map(item => ({
-      issuer: item.issuer || item.company || item.name || "Corporate Issuer",
-      name: item.issuer || item.company || item.name || "Secured NCD Issue",
-      rating: item.rating || "Rated NCD",
-      coupon: item.coupon || item.coupon_rate || item.yield || "—",
-      maturityDate: item.maturity_date || item.maturityDate || "—",
-      security: item.security || item.type || "Secured",
-      payout: item.payout || "Monthly",
-      faceValue: item.face_value || item.faceValue || "₹1,000",
-      minInvest: item.min_investment || item.minInvest || "₹10,000",
-      status: item.status ? (item.status.startsWith("●") ? item.status : `● ${item.status}`) : "● Active"
+    const res = await fetch(`./ncds.json?t=\({Date.now()}`); if (!res.ok) return fallbackNCDs; const json = await res.json(); const customList = Array.isArray(json) ? json : (json.ncds \vert{}\vert{} json.data \vert{}\vert{} []); if (customList.length === 0) return fallbackNCDs;  return customList.map(item => ({ issuer: item.issuer \vert{}\vert{} item.company \vert{}\vert{} item.name \vert{}\vert{} "Corporate Issuer", name: item.issuer \vert{}\vert{} item.company \vert{}\vert{} item.name \vert{}\vert{} "Secured NCD Issue", rating: item.rating \vert{}\vert{} "Rated NCD", coupon: item.coupon \vert{}\vert{} item.coupon_rate \vert{}\vert{} item.yield \vert{}\vert{} "—", maturityDate: item.maturity_date \vert{}\vert{} item.maturityDate \vert{}\vert{} "—", security: item.security \vert{}\vert{} item.type \vert{}\vert{} "Secured", payout: item.payout \vert{}\vert{} "Monthly", faceValue: item.face_value \vert{}\vert{} item.faceValue \vert{}\vert{} "₹1,000", minInvest: item.min_investment \vert{}\vert{} item.minInvest \vert{}\vert{} "₹10,000", status: item.status ? (item.status.startsWith("●") ? item.status : `● \){item.status}`) : "● Active"
     }));
   } catch (err) {
     return fallbackNCDs;
@@ -730,56 +549,27 @@ async function renderOpportunities() {
   if (nfoGrid) {
     let nfoSource = activeNFOs;
     try {
-      const nfoRes = await fetch(`./nfos.json?t=${Date.now()}`);
-      if (nfoRes.ok) {
-        const nfoJson = await nfoRes.json();
-        const fetchedList = Array.isArray(nfoJson) ? nfoJson : (nfoJson.nfos || []);
-        if (fetchedList.length > 0) nfoSource = fetchedList;
-      }
-    } catch (e) {}
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    displayedNFOList = nfoSource
-      .map(nfo => {
-        const open = new Date(nfo.openDate);
-        const close = new Date(nfo.closeDate);
-        open.setHours(0, 0, 0, 0);
-        close.setHours(23, 59, 59, 999);
-
-        let dynamicStatus = nfo.status || "● Live NFO";
-        if (!isNaN(open) && !isNaN(close)) {
-          if (today < open) dynamicStatus = "● Upcoming NFO";
-          else if (today.toDateString() === close.toDateString()) dynamicStatus = "● Closing Today";
-          else if (today >= open && today <= close) dynamicStatus = "● Live NFO";
-          else dynamicStatus = "CLOSED";
-        }
-        return { ...nfo, dynamicStatus };
-      })
-      .filter(nfo => nfo.dynamicStatus !== "CLOSED");
-
-    setElText("home-nfo-count", `${displayedNFOList.length} Active & Upcoming NFOs`);
+      const nfoRes = await fetch(`./nfos.json?t=\({Date.now()}`); if (nfoRes.ok) { const nfoJson = await nfoRes.json(); const fetchedList = Array.isArray(nfoJson) ? nfoJson : (nfoJson.nfos \vert{}\vert{} []); if (fetchedList.length > 0) nfoSource = fetchedList; } } catch (e) {}  const today = new Date(); today.setHours(0, 0, 0, 0);  displayedNFOList = nfoSource .map(nfo => { const open = new Date(nfo.openDate); const close = new Date(nfo.closeDate); open.setHours(0, 0, 0, 0); close.setHours(23, 59, 59, 999);  let dynamicStatus = nfo.status \vert{}\vert{} "● Live NFO"; if (!isNaN(open) && !isNaN(close)) { if (today < open) dynamicStatus = "● Upcoming NFO"; else if (today.toDateString() === close.toDateString()) dynamicStatus = "● Closing Today"; else if (today >= open && today <= close) dynamicStatus = "● Live NFO"; else dynamicStatus = "CLOSED"; } return { ...nfo, dynamicStatus }; }) .filter(nfo => nfo.dynamicStatus !== "CLOSED");  setElText("home-nfo-count", `\){displayedNFOList.length} Active & Upcoming NFOs`);
 
     nfoGrid.innerHTML = displayedNFOList.map(nfo => {
-      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like details on investing in the *${nfo.name}* NFO.`);
+      const msg = encodeURIComponent(`Hello Vijora Wealth, I would like details on investing in the *\${nfo.name}* NFO.`);
       return `
         <div class="opp-card">
           <div>
             <div class="opp-top">
-              <span class="opp-tag">${nfo.category}</span>
-              <span class="opp-status">${nfo.dynamicStatus}</span>
+              <span class="opp-tag">\${nfo.category}</span>
+              <span class="opp-status">\${nfo.dynamicStatus}</span>
             </div>
-            <h3 class="opp-title">${nfo.name}</h3>
+            <h3 class="opp-title">\${nfo.name}</h3>
             <div class="opp-metrics">
-              <div class="metric-item"><span>NFO Period</span><strong>${nfo.openDate} - ${nfo.closeDate}</strong></div>
-              <div class="metric-item"><span>Allotment Date</span><strong>${nfo.allotmentDate || "—"}</strong></div>
-              <div class="metric-item"><span>Min. Investment</span><strong>${nfo.minInvest}</strong></div>
+              <div class="metric-item"><span>NFO Period</span><strong>nfo.openDate - {nfo.closeDate}</strong></div>
+              <div class="metric-item"><span>Allotment Date</span><strong>\${nfo.allotmentDate || "—"}</strong></div>
+              <div class="metric-item"><span>Min. Investment</span><strong>\${nfo.minInvest}</strong></div>
               <div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>
-              <div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>${nfo.amc}</strong></div>
+              <div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>\${nfo.amc}</strong></div>
             </div>
           </div>
-          <a href="${WA_HOST}/${WHATSAPP_NUMBER}?text=${msg}" target="_blank" class="opp-cta">
+          <a href="\${WA_HOST}/\({WHATSAPP_NUMBER}?text=\){msg}" target="_blank" class="opp-cta">
             📲 Apply / Details on WhatsApp
           </a>
         </div>
@@ -791,26 +581,26 @@ async function renderOpportunities() {
     displayedNCDList = await fetchManualNCDs();
     ncdGrid.innerHTML = displayedNCDList.map(ncd => {
       const msg = encodeURIComponent(
-        `Hello Vijora Wealth, I would like details on investing in the *${ncd.name}* NCD (Coupon: ${ncd.coupon}, Maturity: ${ncd.maturityDate}, Min. Investment: ${ncd.minInvest}).`
+        `Hello Vijora Wealth, I would like details on investing in the *ncd.name* NCD (Coupon: {ncd.coupon}, Maturity: ncd.maturityDate, Min. Investment: {ncd.minInvest}).`
       );
       return `
         <div class="opp-card">
           <div>
             <div class="opp-top">
-              <span class="opp-tag">Rating: ${ncd.rating}</span>
-              <span class="opp-status">${ncd.status}</span>
+              <span class="opp-tag">Rating: \${ncd.rating}</span>
+              <span class="opp-status">\${ncd.status}</span>
             </div>
-            <h3 class="opp-title">${ncd.name}</h3>
+            <h3 class="opp-title">\${ncd.name}</h3>
             <div class="opp-metrics">
-              <div class="metric-item"><span>Coupon Rate</span><strong style="color:#059669;">${ncd.coupon}</strong></div>
-              <div class="metric-item"><span>Maturity Date</span><strong>${ncd.maturityDate}</strong></div>
-              <div class="metric-item"><span>Security</span><strong>${ncd.security}</strong></div>
-              <div class="metric-item"><span>Payout</span><strong>${ncd.payout}</strong></div>
-              <div class="metric-item"><span>Face Value</span><strong>${ncd.faceValue}</strong></div>
-              <div class="metric-item"><span>Min. Investment</span><strong>${ncd.minInvest}</strong></div>
+              <div class="metric-item"><span>Coupon Rate</span><strong style="color:#059669;">\${ncd.coupon}</strong></div>
+              <div class="metric-item"><span>Maturity Date</span><strong>\${ncd.maturityDate}</strong></div>
+              <div class="metric-item"><span>Security</span><strong>\${ncd.security}</strong></div>
+              <div class="metric-item"><span>Payout</span><strong>\${ncd.payout}</strong></div>
+              <div class="metric-item"><span>Face Value</span><strong>\${ncd.faceValue}</strong></div>
+              <div class="metric-item"><span>Min. Investment</span><strong>\${ncd.minInvest}</strong></div>
             </div>
           </div>
-          <a href="${WA_HOST}/${WHATSAPP_NUMBER}?text=${msg}" target="_blank" class="opp-cta">
+          <a href="\${WA_HOST}/\({WHATSAPP_NUMBER}?text=\){msg}" target="_blank" class="opp-cta">
             📲 Request NCD Form on WhatsApp
           </a>
         </div>
@@ -841,20 +631,7 @@ function buildAllNfoCanvas() {
 
   const todayStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "right";
-  ctx.fillText(`Updated: ${todayStr}`, W - 48, 56);
-  ctx.fillStyle = "#f7e488"; ctx.fillText(ARN_NUMBER, W - 48, 82);
-  ctx.textAlign = "left";
-
-  list.forEach((nfo, idx) => {
-    const y = headerH + 24 + (idx * rowH);
-    const cardW = W - 96, cardH = rowH - 16;
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(48, y, cardW, cardH);
-    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.strokeRect(48, y, cardW, cardH);
-    ctx.fillStyle = "#d4af37"; ctx.fillRect(48, y, 7, cardH);
-
-    ctx.fillStyle = "#0b192c"; ctx.font = "bold 21px sans-serif"; ctx.fillText(nfo.name, 74, y + 36);
-    ctx.fillStyle = "#64748b"; ctx.font = "15px sans-serif"; ctx.fillText(`${nfo.amc}  •  ${nfo.category}`, 74, y + 62);
-    ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText(`📅 Open: ${nfo.openDate}   |   Close: ${nfo.closeDate}   |   Min: ${nfo.minInvest}`, 74, y + 90);
+  ctx.fillText(`Updated: \({todayStr}`, W - 48, 56); ctx.fillStyle = "#f7e488"; ctx.fillText(ARN_NUMBER, W - 48, 82); ctx.textAlign = "left";  list.forEach((nfo, idx) => { const y = headerH + 24 + (idx * rowH); const cardW = W - 96, cardH = rowH - 16; ctx.fillStyle = "#ffffff"; ctx.fillRect(48, y, cardW, cardH); ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.strokeRect(48, y, cardW, cardH); ctx.fillStyle = "#d4af37"; ctx.fillRect(48, y, 7, cardH);  ctx.fillStyle = "#0b192c"; ctx.font = "bold 21px sans-serif"; ctx.fillText(nfo.name, 74, y + 36); ctx.fillStyle = "#64748b"; ctx.font = "15px sans-serif"; ctx.fillText(`\){nfo.amc}  •  \({nfo.category}`, 74, y + 62); ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText(`📅 Open: \){nfo.openDate}   |   Close: \({nfo.closeDate}   \vert{}   Min:\){nfo.minInvest}`, 74, y + 90);
 
     const statusText = (nfo.dynamicStatus || nfo.status || "Live NFO").replace("● ", "").toUpperCase();
     const isClosing = statusText.includes("CLOSING");
@@ -869,15 +646,8 @@ function buildAllNfoCanvas() {
   const fy = H - footerH;
   ctx.fillStyle = "#0b192c"; ctx.fillRect(0, fy, W, footerH);
   ctx.fillStyle = "#d4af37"; ctx.fillRect(0, fy, W, 4);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 19px sans-serif"; ctx.fillText(`Invest Now with VIJORA WEALTH (${ARN_NUMBER})`, 48, fy + 40);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 16px sans-serif"; ctx.fillText(`📞 Call / WhatsApp: +91 96088 88804    |    ✉ ${CONTACT_EMAIL}    |    🌐 vijorawealth.com`, 48, fy + 72);
-  ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully before investing.", 48, fy + 104);
-  return canvas;
-}
-
-function downloadAllNfoPoster(isShare = false) {
-  const canvas = buildAllNfoCanvas();
-  handlePosterExport(canvas, `Vijora_Wealth_Latest_NFOs_${new Date().toISOString().slice(0, 10)}.jpg`, `VIJORA WEALTH (${ARN_NUMBER}) — Latest Active NFOs`, isShare);
+  ctx.fillStyle = "#f7e488"; ctx.font = "bold 19px sans-serif"; ctx.fillText(`Invest Now with VIJORA WEALTH (\${ARN_NUMBER})`, 48, fy + 40);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 16px sans-serif"; ctx.fillText(`📞 Call / WhatsApp: +91 96088 88804    |    ✉ \({CONTACT_EMAIL}    \vert{}    🌐 vijorawealth.com`, 48, fy + 72); ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully before investing.", 48, fy + 104); return canvas; }  function downloadAllNfoPoster(isShare = false) { const canvas = buildAllNfoCanvas(); handlePosterExport(canvas, `Vijora_Wealth_Latest_NFOs_\){new Date().toISOString().slice(0, 10)}.jpg`, `VIJORA WEALTH (\${ARN_NUMBER}) — Latest Active NFOs`, isShare);
 }
 
 function buildAllNcdCanvas() {
@@ -902,7 +672,7 @@ function buildAllNcdCanvas() {
 
   const todayStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "right";
-  ctx.fillText(`Updated: ${todayStr}`, W - 48, 56);
+  ctx.fillText(`Updated: \${todayStr}`, W - 48, 56);
   ctx.fillStyle = "#f7e488"; ctx.fillText(ARN_NUMBER, W - 48, 82);
   ctx.textAlign = "left";
 
@@ -914,8 +684,7 @@ function buildAllNcdCanvas() {
     ctx.fillStyle = "#d4af37"; ctx.fillRect(48, y, 7, cardH);
 
     ctx.fillStyle = "#0b192c"; ctx.font = "bold 21px sans-serif"; ctx.fillText(ncd.name, 74, y + 36);
-    ctx.fillStyle = "#64748b"; ctx.font = "15px sans-serif"; ctx.fillText(`Rating: ${ncd.rating}  •  ${ncd.security}  •  Payout: ${ncd.payout}`, 74, y + 62);
-    ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText(`📅 Maturity: ${ncd.maturityDate}   |   Min. Investment: ${ncd.minInvest}   |   Face Value: ${ncd.faceValue || "₹1,000"}`, 74, y + 90);
+    ctx.fillStyle = "#64748b"; ctx.font = "15px sans-serif"; ctx.fillText(`Rating: ncd.rating • {ncd.security}  •  Payout: \({ncd.payout}`, 74, y + 62); ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText(`📅 Maturity: \){ncd.maturityDate}   |   Min. Investment: \({ncd.minInvest}   \vert{}   Face Value:\){ncd.faceValue || "₹1,000"}`, 74, y + 90);
 
     ctx.fillStyle = "#dcfce7"; ctx.fillRect(W - 245, y + 20, 175, 42);
     ctx.fillStyle = "#166534"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center"; ctx.fillText(ncd.coupon, W - 157, y + 47);
@@ -925,15 +694,8 @@ function buildAllNcdCanvas() {
   const fy = H - footerH;
   ctx.fillStyle = "#0b192c"; ctx.fillRect(0, fy, W, footerH);
   ctx.fillStyle = "#d4af37"; ctx.fillRect(0, fy, W, 4);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 19px sans-serif"; ctx.fillText(`Apply for NCDs with VIJORA WEALTH (${ARN_NUMBER})`, 48, fy + 40);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 16px sans-serif"; ctx.fillText(`📞 Call / WhatsApp: +91 96088 88804    |    ✉ ${CONTACT_EMAIL}    |    🌐 vijorawealth.com`, 48, fy + 72);
-  ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Corporate NCD investments are subject to credit and market risks. Read offer documents carefully before investing.", 48, fy + 104);
-  return canvas;
-}
-
-function downloadAllNcdPoster(isShare = false) {
-  const canvas = buildAllNcdCanvas();
-  handlePosterExport(canvas, `Vijora_Wealth_High_Yield_NCDs_${new Date().toISOString().slice(0, 10)}.jpg`, `VIJORA WEALTH (${ARN_NUMBER}) — High-Yield Corporate NCDs`, isShare);
+  ctx.fillStyle = "#f7e488"; ctx.font = "bold 19px sans-serif"; ctx.fillText(`Apply for NCDs with VIJORA WEALTH (\${ARN_NUMBER})`, 48, fy + 40);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 16px sans-serif"; ctx.fillText(`📞 Call / WhatsApp: +91 96088 88804    |    ✉ \({CONTACT_EMAIL}    \vert{}    🌐 vijorawealth.com`, 48, fy + 72); ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Corporate NCD investments are subject to credit and market risks. Read offer documents carefully before investing.", 48, fy + 104); return canvas; }  function downloadAllNcdPoster(isShare = false) { const canvas = buildAllNcdCanvas(); handlePosterExport(canvas, `Vijora_Wealth_High_Yield_NCDs_\){new Date().toISOString().slice(0, 10)}.jpg`, `VIJORA WEALTH (\${ARN_NUMBER}) — High-Yield Corporate NCDs`, isShare);
 }
 
 // ==================== 9. SIP & LUMPSUM CALCULATOR ====================
@@ -962,24 +724,9 @@ function updateCalculator() {
   const rate = parseFloat(document.getElementById("calc-rate").value);
   const years = parseInt(document.getElementById("calc-years").value, 10);
 
-  setElText("calc-amount-display", `₹${amount.toLocaleString("en-IN")}`);
-  setElText("calc-rate-display", `${rate}%`);
-  setElText("calc-years-display", `${years} Years`);
-
-  let invested = 0, totalValue = 0;
-  if (calcMode === "sip") {
-    const months = years * 12;
-    const monthlyRate = rate / 12 / 100;
-    invested = amount * months;
-    totalValue = amount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
-  } else {
-    invested = amount;
-    totalValue = amount * Math.pow(1 + rate / 100, years);
-  }
-  const gain = totalValue - invested;
-  setElText("calc-invested", `₹${Math.round(invested).toLocaleString("en-IN")}`);
-  setElText("calc-gain", `₹${Math.round(gain).toLocaleString("en-IN")}`);
-  setElText("calc-total", `₹${Math.round(totalValue).toLocaleString("en-IN")}`);
+  setElText("calc-amount-display", `₹\({amount.toLocaleString("en-IN")}`); setElText("calc-rate-display", `\){rate}%`);
+  setElText("calc-years-display", `\({years} Years`);  let invested = 0, totalValue = 0; if (calcMode === "sip") { const months = years * 12; const monthlyRate = rate / 12 / 100; invested = amount * months; totalValue = amount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate); } else { invested = amount; totalValue = amount * Math.pow(1 + rate / 100, years); } const gain = totalValue - invested; setElText("calc-invested", `₹\){Math.round(invested).toLocaleString("en-IN")}`);
+  setElText("calc-gain", `₹\({Math.round(gain).toLocaleString("en-IN")}`); setElText("calc-total", `₹\){Math.round(totalValue).toLocaleString("en-IN")}`);
 }
 
 function buildCalcCanvas() {
@@ -1003,7 +750,7 @@ function buildCalcCanvas() {
   ctx.fillStyle = "#ffffff"; ctx.font = "bold 30px Georgia, serif"; ctx.fillText("VIJORA WEALTH", 124, 52);
   ctx.fillStyle = "#d4af37"; ctx.font = "bold 13px sans-serif"; ctx.fillText("YOUR WEALTH, OUR COMMITMENT  |  WEALTH PROJECTION PLAN", 124, 80);
 
-  ctx.fillStyle = "#0b192c"; ctx.font = "bold 24px sans-serif"; ctx.fillText(`${type} (${amt} for ${yrs} @ ${rate} p.a.)`, 40, 158);
+  ctx.fillStyle = "#0b192c"; ctx.font = "bold 24px sans-serif"; ctx.fillText(`type ({amt} for \({yrs} @\){rate} p.a.)`, 40, 158);
 
   const drawBox = (x, y, w, h, title, val, color) => {
     ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y, w, h);
@@ -1017,4 +764,9 @@ function buildCalcCanvas() {
 
   ctx.fillStyle = "#0b192c"; ctx.fillRect(40, 325, 820, 95);
   ctx.fillStyle = "#d4af37"; ctx.fillRect(40, 325, 8, 95);
-  ctx.fillStyle = "#f7
+  ctx.fillStyle = "#f7e488"; ctx.font = "bold 16px sans-serif"; ctx.fillText("ESTIMATED FUTURE VALUE", 70, 362);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 32px sans-serif"; ctx.fillText(tot, 70, 402);
+
+  ctx.fillStyle = "#0b192c"; ctx.fillRect(0, 448, 900, 72);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 14px sans-serif";
+  ctx.fillText(`Vijora Wealth (\${ARN_NUMBER})  |  📞 +91 9
