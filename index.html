@@ -377,6 +377,26 @@
     </div>
   </div>
 
-  <script src="script.js?v=20261226_clean"></script>
+  <!-- Bulletproof Tab Switcher (Always Works Even If External Script Fails) -->
+  <script>
+    function switchSection(tabName) {
+      var list = ["home", "mf", "nfo", "ncd", "calc"];
+      for (var i = 0; i < list.length; i++) {
+        var el = document.getElementById("section-" + list[i]);
+        var tab = document.getElementById("tab-" + list[i]);
+        if (el) el.style.display = "none";
+        if (tab) tab.classList.remove("active");
+      }
+      var activeSec = document.getElementById("section-" + tabName);
+      var activeTab = document.getElementById("tab-" + tabName);
+      if (activeSec) activeSec.style.display = "block";
+      if (activeTab) activeTab.classList.add("active");
+      if (tabName === "mf" && typeof currentNavHistory !== "undefined" && currentNavHistory.length === 0 && typeof loadSchemeDetails === "function") {
+        loadSchemeDetails("151812");
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  </script>
+  <script src="script.js?v=20261226_bulletproof"></script>
 </body>
 </html>
