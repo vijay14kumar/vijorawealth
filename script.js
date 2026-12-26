@@ -835,9 +835,151 @@ async function renderOpportunities() {
   }
 }
 
-// ==================== 8. START EVERYTHING ====================
+// ==================== 8. SIP & LUMPSUM CALCULATOR ====================
+var calcMode = "sip";
+
+function setCalcMode(mode) {
+  calcMode = mode;
+  var sipBtn = document.getElementById("mode-sip");
+  var lumpBtn = document.getElementById("mode-lumpsum");
+  if (sipBtn) sipBtn.classList.toggle("active", mode === "sip");
+  if (lumpBtn) lumpBtn.classList.toggle("active", mode === "lumpsum");
+
+  var label = document.getElementById("calc-amount-label");
+  var slider = document.getElementById("calc-amount");
+  if (label && slider) {
+    if (mode === "sip") {
+      label.textContent = "Monthly SIP Amount";
+      slider.min = 500;
+      slider.max = 200000;
+      slider.step = 500;
+      slider.value = 10000;
+    } else {
+      label.textContent = "One-Time Lumpsum Amount";
+      slider.min = 5000;
+      slider.max = 5000000;
+      slider.step = 5000;
+      slider.value = 100000;
+    }
+  }
+  updateCalculator();
+}
+
+function updateCalculator() {
+  var amtEl = document.getElementById("calc-amount");
+  var rateEl = document.getElementById("calc-rate");
+  var yearsEl = document.getElementById("calc-years");
+  if (!amtEl || !rateEl || !yearsEl) return;
+
+  var amount = parseFloat(amtEl.value) || 0;
+  var rate = parseFloat(rateEl.value) || 0;
+  var years = parseInt(yearsEl.value, 10) || 1;
+
+  setElText("calc-amount-display", "₹" + amount.toLocaleString("en-IN"));
+  setElText("calc-rate-display", rate + "%");
+  setElText("calc-years-display", years + " Years");
+
+  var invested = 0;
+  var totalValue = 0;
+
+  if (calcMode === "sip") {
+    var months = years * 12;
+    var monthlyRate = rate / 12 / 100;
+    invested = amount * months;
+    if (monthlyRate > 0) {
+      totalValue = amount * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
+    } else {
+      totalValue = invested;
+    }
+  } else {
+    invested = amount;
+    totalValue = amount * Math.pow(1 + rate / 100, years);
+  }
+
+  var gain = Math.max(0, totalValue - invested);
+  setElText("calc-invested", "₹" + Math.round(invested).toLocaleString("en-IN"));
+  setElText("calc-gain", "₹" + Math.round(gain).toLocaleString("en-IN"));
+  setElText("calc-total", "₹" + Math.round(totalValue).toLocaleString("en-IN"));
+}
+
+async function exportCalcPoster(isShare) {
+  var amt = document.getElementById("calc-amount-display").textContent;
+  var rate = document.getElementById("calc-rate-display").textContent;
+  var yrs = document.getElementById("calc-years-display").textContent;
+  var inv = document.getElementById("calc-invested").textContent;
+  var gain = document.getElementById("calc-gain").textContent;
+  var tot = document.getElementById("calc-total").textContent;
+  var type = calcMode === "sip" ? "Monthly SIP Plan" : "One-Time Lumpsum Plan";
+
+  var canvas = document.createElement("canvas");
+  canvas.width = 900;
+  canvas.height = 520;
+  var ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f4f7fb";
+  ctx.fillRect(0, 0, 900, 520);
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, 0, 900, 108);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, 108, 900, 5);
+
+  var logoImg = await loadBrandLogo();
+  drawLogoOnCanvas(ctx, logoImg, 36, 16, 74);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 30px Georgia, serif";
+  ctx.fillText("VIJORA WEALTH", 124, 52);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 13px sans-serif";
+  ctx.fillText("YOUR WEALTH, OUR COMMITMENT  |  WEALTH PROJECTION PLAN", 124, 80);
+
+  ctx.fillStyle = "#0b192c";
+  ctx.font = "bold 24px sans-serif";
+  ctx.fillText(type + " (" + amt + " for " + yrs + " @ " + rate + " p.a.)", 40, 158);
+
+  function drawBox(x, y, w, h, title, val, color) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "15px sans-serif";
+    ctx.fillText(title, x + 20, y + 36);
+    ctx.fillStyle = color;
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText(val, x + 20, y + 78);
+  }
+
+  drawBox(40, 195, 400, 110, "Total Invested Amount", inv, "#0b192c");
+  drawBox(460, 195, 400, 110, "Estimated Wealth Gain", gain, "#059669");
+
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(40, 325, 820, 95);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(40, 325, 8, 95);
+  ctx.fillStyle = "#f7e488";
+  ctx.font = "bold 16px sans-serif";
+  ctx.fillText("ESTIMATED FUTURE VALUE", 70, 362);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 32px sans-serif";
+  ctx.fillText(tot, 70, 402);
+
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, 448, 900, 72);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("Vijora Wealth (" + ARN_NUMBER + ")  |  📞 +91 96088 88804  |  ✉ " + CONTACT_EMAIL + "  |  🌐 vijorawealth.com", 40, 480);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "12px sans-serif";
+  ctx.fillText("Note: Returns are illustrative based on assumed rate of return. Mutual Fund investments are subject to market risks.", 40, 502);
+
+  handlePosterExport(canvas, "Vijora_Wealth_Investment_Plan.jpg", "Vijora Wealth (" + ARN_NUMBER + ") — Your Wealth Projection Plan", !!isShare);
+}
+
+// ==================== 9. START EVERYTHING ====================
 document.addEventListener("DOMContentLoaded", function() {
   renderOpportunities();
   initMutualFunds();
+  updateCalculator();
   loadSchemeDetails("151812");
 });
