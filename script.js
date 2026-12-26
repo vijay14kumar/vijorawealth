@@ -659,7 +659,7 @@ if (waShareBtn) {
   });
 }
 
-// ==================== 7. NFO & NCD DATA + ALL-IN-ONE JPG POSTERS ====================
+// ==================== 7. NFO & NCD DATA ====================
 var activeNFOs = [
   { amc: "HDFC Mutual Fund", name: "HDFC BSE Capital Markets ETF", category: "Sectoral / Capital Markets ETF", openDate: "24 Dec 2026", closeDate: "04 Jan 2027", allotmentDate: "11 Jan 2027", minInvest: "₹500", status: "● Live NFO" },
   { amc: "Motilal Oswal Mutual Fund", name: "Motilal Oswal Nifty Energy Index Fund", category: "Thematic Index Fund", openDate: "22 Dec 2026", closeDate: "31 Dec 2026", allotmentDate: "07 Jan 2027", minInvest: "₹500 (SIP/Lumpsum)", status: "● Live NFO" },
@@ -704,32 +704,11 @@ async function fetchManualNCDs() {
   }
 }
 
-function injectPosterButtons(gridEl, type) {
-  if (!gridEl || !gridEl.parentElement) return;
-  var barId = "poster-bar-" + type;
-  if (document.getElementById(barId)) return;
-
-  var bar = document.createElement("div");
-  bar.id = barId;
-  bar.style.cssText = "display:flex; gap:10px; flex-wrap:wrap; margin:12px 0 18px 0;";
-
-  var label = type === "nfo" ? "All NFOs (JPG)" : "All NCDs (JPG)";
-  var fnName = type === "nfo" ? "downloadAllNfoPoster" : "downloadAllNcdPoster";
-
-  bar.innerHTML =
-    '<button type="button" onclick="' + fnName + '(false)" style="background:linear-gradient(135deg,#f3d97c,#d4af37);color:#0b192c;border:none;padding:10px 16px;border-radius:10px;font-weight:800;cursor:pointer;font-size:0.88rem;">⬇ Download ' + label + '</button>' +
-    '<button type="button" onclick="' + fnName + '(true)" style="background:#16a34a;color:#ffffff;border:none;padding:10px 16px;border-radius:10px;font-weight:800;cursor:pointer;font-size:0.88rem;">📲 Share ' + label + ' on WhatsApp</button>';
-
-  gridEl.parentElement.insertBefore(bar, gridEl);
-}
-
 async function renderOpportunities() {
   var nfoGrid = document.getElementById("nfo-grid");
   var ncdGrid = document.getElementById("ncd-grid");
 
   if (nfoGrid) {
-    injectPosterButtons(nfoGrid, "nfo");
-
     var nfoSource = activeNFOs;
     try {
       var nfoRes = await fetch("./nfos.json?t=" + Date.now());
@@ -780,8 +759,6 @@ async function renderOpportunities() {
   }
 
   if (ncdGrid) {
-    injectPosterButtons(ncdGrid, "ncd");
-
     displayedNCDList = await fetchManualNCDs();
     ncdGrid.innerHTML = displayedNCDList.map(function(ncd) {
       var msg = encodeURIComponent(
@@ -803,119 +780,6 @@ async function renderOpportunities() {
       );
     }).join("");
   }
-}
-
-async function downloadAllNfoPoster(isShare) {
-  var list = displayedNFOList.length > 0 ? displayedNFOList : activeNFOs;
-  var W = 1080, headerH = 185, rowH = 126, footerH = 125;
-  var H = headerH + (list.length * rowH) + footerH + 36;
-  var canvas = document.createElement("canvas");
-  canvas.width = W; canvas.height = H;
-  var ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#f4f7fb"; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#0b192c"; ctx.fillRect(0, 0, W, headerH);
-  ctx.fillStyle = "#d4af37"; ctx.fillRect(0, headerH, W, 6);
-
-  var logoImg = await loadBrandLogo();
-  drawLogoOnCanvas(ctx, logoImg, 48, 32, 86);
-
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 34px sans-serif"; ctx.fillText("VIJORA WEALTH", 152, 70);
-  ctx.fillStyle = "#d4af37"; ctx.font = "bold 14px sans-serif"; ctx.fillText("YOUR WEALTH, OUR COMMITMENT.", 152, 96);
-
-  ctx.fillStyle = "rgba(212, 175, 55, 0.18)"; ctx.fillRect(152, 114, 520, 34);
-  ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 1.5; ctx.strokeRect(152, 114, 520, 34);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 15px sans-serif"; ctx.fillText("LATEST NEW FUND OFFERS (NFO)  •  OFFER PRICE: ₹10/UNIT", 168, 136);
-
-  var todayStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-  ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "right";
-  ctx.fillText("Updated: " + todayStr, W - 48, 56);
-  ctx.fillStyle = "#f7e488"; ctx.fillText(ARN_NUMBER, W - 48, 82);
-  ctx.textAlign = "left";
-
-  list.forEach(function(nfo, idx) {
-    var y = headerH + 22 + (idx * rowH);
-    var cardW = W - 96, cardH = rowH - 16;
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(48, y, cardW, cardH);
-    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.strokeRect(48, y, cardW, cardH);
-    ctx.fillStyle = "#d4af37"; ctx.fillRect(48, y, 7, cardH);
-
-    ctx.fillStyle = "#0b192c"; ctx.font = "bold 20px sans-serif"; ctx.fillText(nfo.name, 74, y + 36);
-    ctx.fillStyle = "#64748b"; ctx.font = "15px sans-serif"; ctx.fillText(nfo.amc + "  •  " + nfo.category, 74, y + 62);
-    ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📅 Open: " + nfo.openDate + "   |   Close: " + nfo.closeDate + "   |   Min: " + nfo.minInvest, 74, y + 88);
-
-    var statusText = (nfo.dynamicStatus || nfo.status || "Live NFO").replace("● ", "").toUpperCase();
-    var isClosing = statusText.indexOf("CLOSING") !== -1;
-    var isUpcoming = statusText.indexOf("UPCOMING") !== -1;
-    ctx.fillStyle = isClosing ? "#fef3c7" : (isUpcoming ? "#e0e7ff" : "#dcfce7");
-    ctx.fillRect(W - 235, y + 22, 165, 34);
-    ctx.fillStyle = isClosing ? "#92400e" : (isUpcoming ? "#1e40af" : "#166534");
-    ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center"; ctx.fillText(statusText, W - 152, y + 44);
-    ctx.textAlign = "left";
-  });
-
-  var fy = H - footerH;
-  ctx.fillStyle = "#0b192c"; ctx.fillRect(0, fy, W, footerH);
-  ctx.fillStyle = "#d4af37"; ctx.fillRect(0, fy, W, 4);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 18px sans-serif"; ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ")", 48, fy + 38);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📞 Call / WhatsApp: +91 96088 88804    |    ✉ " + CONTACT_EMAIL + "    |    🌐 vijorawealth.com", 48, fy + 68);
-  ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Mutual Fund investments are subject to market risks. Please read all scheme related documents carefully.", 48, fy + 98);
-
-  handlePosterExport(canvas, "Vijora_Wealth_Latest_NFOs_" + new Date().toISOString().slice(0, 10) + ".jpg", "VIJORA WEALTH (" + ARN_NUMBER + ") — Latest Active NFOs", !!isShare);
-}
-
-async function downloadAllNcdPoster(isShare) {
-  var list = displayedNCDList.length > 0 ? displayedNCDList : fallbackNCDs;
-  var W = 1080, headerH = 185, rowH = 126, footerH = 125;
-  var H = headerH + (list.length * rowH) + footerH + 36;
-  var canvas = document.createElement("canvas");
-  canvas.width = W; canvas.height = H;
-  var ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#f4f7fb"; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#0b192c"; ctx.fillRect(0, 0, W, headerH);
-  ctx.fillStyle = "#d4af37"; ctx.fillRect(0, headerH, W, 6);
-
-  var logoImg = await loadBrandLogo();
-  drawLogoOnCanvas(ctx, logoImg, 48, 32, 86);
-
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 34px sans-serif"; ctx.fillText("VIJORA WEALTH", 152, 70);
-  ctx.fillStyle = "#d4af37"; ctx.font = "bold 14px sans-serif"; ctx.fillText("YOUR WEALTH, OUR COMMITMENT.", 152, 96);
-
-  ctx.fillStyle = "rgba(212, 175, 55, 0.18)"; ctx.fillRect(152, 114, 540, 34);
-  ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 1.5; ctx.strokeRect(152, 114, 540, 34);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 15px sans-serif"; ctx.fillText("HIGH-YIELD CORPORATE NCDs  •  FIXED INCOME BONDS", 168, 136);
-
-  var todayStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-  ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "right";
-  ctx.fillText("Updated: " + todayStr, W - 48, 56);
-  ctx.fillStyle = "#f7e488"; ctx.fillText(ARN_NUMBER, W - 48, 82);
-  ctx.textAlign = "left";
-
-  list.forEach(function(ncd, idx) {
-    var y = headerH + 22 + (idx * rowH);
-    var cardW = W - 96, cardH = rowH - 16;
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(48, y, cardW, cardH);
-    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.strokeRect(48, y, cardW, cardH);
-    ctx.fillStyle = "#d4af37"; ctx.fillRect(48, y, 7, cardH);
-
-    ctx.fillStyle = "#0b192c"; ctx.font = "bold 20px sans-serif"; ctx.fillText(ncd.name, 74, y + 36);
-    ctx.fillStyle = "#64748b"; ctx.font = "15px sans-serif"; ctx.fillText("Rating: " + ncd.rating + "  •  " + ncd.security + "  •  Payout: " + ncd.payout, 74, y + 62);
-    ctx.fillStyle = "#1e293b"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📅 Maturity: " + ncd.maturityDate + "   |   Min. Investment: " + ncd.minInvest + "   |   Face Value: " + (ncd.faceValue || "₹1,000"), 74, y + 88);
-
-    ctx.fillStyle = "#dcfce7"; ctx.fillRect(W - 245, y + 20, 175, 42);
-    ctx.fillStyle = "#166534"; ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center"; ctx.fillText(ncd.coupon, W - 157, y + 47);
-    ctx.textAlign = "left";
-  });
-
-  var fy = H - footerH;
-  ctx.fillStyle = "#0b192c"; ctx.fillRect(0, fy, W, footerH);
-  ctx.fillStyle = "#d4af37"; ctx.fillRect(0, fy, W, 4);
-  ctx.fillStyle = "#f7e488"; ctx.font = "bold 18px sans-serif"; ctx.fillText("Apply for NCDs with VIJORA WEALTH (" + ARN_NUMBER + ")", 48, fy + 38);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 15px sans-serif"; ctx.fillText("📞 Call / WhatsApp: +91 96088 88804    |    ✉ " + CONTACT_EMAIL + "    |    🌐 vijorawealth.com", 48, fy + 68);
-  ctx.fillStyle = "#94a3b8"; ctx.font = "13px sans-serif"; ctx.fillText("Disclaimer: Corporate NCD investments are subject to credit and market risks. Read offer documents carefully.", 48, fy + 98);
-
-  handlePosterExport(canvas, "Vijora_Wealth_High_Yield_NCDs_" + new Date().toISOString().slice(0, 10) + ".jpg", "VIJORA WEALTH (" + ARN_NUMBER + ") — High-Yield Corporate NCDs", !!isShare);
 }
 
 // ==================== 8. START EVERYTHING ====================
