@@ -1,4 +1,65 @@
 {
-  "updatedAt": "Pending",
-  "nfos": []
+  "updatedAt": "26 Dec 2026 05:32 PM",
+  "nfos": [
+    {
+      "amc": "Bandhan Mutual Fund",
+      "name": "Axis Nifty MidSmallcap 400 Index Fund",
+      "category": "Open-Ended Scheme",
+      "openDate": "—",
+      "closeDate": "—",
+      "allotmentDate": "—",
+      "minInvest": "₹500 / ₹5,000",
+      "status": "● Live NFO"
+    },
+    {
+      "amc": "Edelweiss Mutual Fund",
+      "name": "Bandhan Nifty India Defence Index Fund",
+      "category": "Open-Ended Scheme",
+      "openDate": "—",
+      "closeDate": "—",
+      "allotmentDate": "—",
+      "minInvest": "₹500 / ₹5,000",
+      "status": "● Live NFO"
+    },
+    {
+      "amc": "HDFC Mutual Fund",
+      "name": "Edelweiss BSE Midcap 150 Momentum 30 ETF",
+      "category": "Open-Ended Scheme",
+      "openDate": "—",
+      "closeDate": "—",
+      "allotmentDate": "—",
+      "minInvest": "₹500 / ₹5,000",
+      "status": "● Live NFO"
+    },
+    {
+      "amc": "Motilal Oswal Mutual Fund",
+      "name": "HDFC BSE CAPITAL MARKETS ETF",
+      "category": "Open-Ended Scheme",
+      "openDate": "—",
+      "closeDate": "—",
+      "allotmentDate": "—",
+      "minInvest": "₹500 / ₹5,000",
+      "status": "● Live NFO"
+    },
+    {
+      "amc": "quant Mutual Fund",
+      "name": "Motilal Oswal Nifty Energy Index Fund",
+      "category": "Open-Ended Scheme",
+      "openDate": "—",
+      "closeDate": "—",
+      "allotmentDate": "—",
+      "minInvest": "₹500 / ₹5,000",
+      "status": "● Live NFO"
+    },
+    {
+      "amc": "quant Mutual Fund",
+      "name": "quant Money Market Fund",
+      "category": "Open-Ended Scheme",
+      "openDate": "—",
+      "closeDate": "—",
+      "allotmentDate": "—",
+      "minInvest": "₹500 / ₹5,000",
+      "status": "● Live NFO"
+    }
+  ]
 }
