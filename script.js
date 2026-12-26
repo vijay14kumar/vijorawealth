@@ -335,7 +335,7 @@ function applySchemeData(json) {
     .filter(function(d) { return !isNaN(d.nav); })
     .reverse();
 
-  document.querySelectorAll(".range-btn").forEach(function(b) { b.classList.remove("active"); });
+  document.querySelectorAll(".range-btn[data-range]").forEach(function(b) { b.classList.remove("active"); });
   var defaultBtn = document.querySelector('.range-btn[data-range="1Y"]');
   if (defaultBtn) defaultBtn.classList.add("active");
 
@@ -419,9 +419,11 @@ function calculateMetrics() {
 }
 
 // ==================== 5. BUILT-IN INTERACTIVE SVG GRAPH ====================
-document.querySelectorAll(".range-btn").forEach(function(btn) {
+document.querySelectorAll(".range-btn[data-range]").forEach(function(btn) {
   btn.addEventListener("click", function() {
-    document.querySelectorAll(".range-btn").forEach(function(b) { b.classList.remove("active"); });
+    document.querySelectorAll(".range-btn[data-range]").forEach(function(b) {
+      b.classList.remove("active");
+    });
     btn.classList.add("active");
     renderSvgGraph(btn.dataset.range);
   });
@@ -430,21 +432,30 @@ document.querySelectorAll(".range-btn").forEach(function(btn) {
 function renderSvgGraph(range) {
   var container = document.getElementById("svg-chart-box");
   var labelEl = document.getElementById("chart-range-label");
-  if (!container || currentNavHistory.length === 0) return;
+  if (!container) return;
+
+  if (!currentNavHistory || currentNavHistory.length === 0) {
+    container.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-weight:600;">⏳ Loading NAV Graph...</div>';
+    return;
+  }
 
   var latest = currentNavHistory[currentNavHistory.length - 1];
   var days = 365;
   var titleText = "NAV Growth Graph (1 Year)";
-  if (range === "3Y") { days = 365 * 3; titleText = "NAV Growth Graph (3 Years)"; }
-  if (range === "5Y") { days = 365 * 5; titleText = "NAV Growth Graph (5 Years)"; }
-  if (range === "MAX") { days = 365 * 50; titleText = "NAV Growth Graph (Since Inception)"; }
+  if (range === "1M") { days = 30; titleText = "NAV Growth Graph (1 Month)"; }
+  else if (range === "3M") { days = 90; titleText = "NAV Growth Graph (3 Months)"; }
+  else if (range === "6M") { days = 180; titleText = "NAV Growth Graph (6 Months)"; }
+  else if (range === "1Y") { days = 365; titleText = "NAV Growth Graph (1 Year)"; }
+  else if (range === "3Y") { days = 365 * 3; titleText = "NAV Growth Graph (3 Years)"; }
+  else if (range === "5Y") { days = 365 * 5; titleText = "NAV Growth Graph (5 Years)"; }
+  else if (range === "MAX") { days = 365 * 60; titleText = "NAV Growth Graph (Since Inception)"; }
 
   var cutoff = latest.dateObj.getTime() - days * 86400000;
   var data = range === "MAX"
-    ? currentNavHistory
+    ? currentNavHistory.slice()
     : currentNavHistory.filter(function(d) { return d.dateObj.getTime() >= cutoff; });
 
-  if (data.length < 2) data = currentNavHistory;
+  if (data.length < 2) data = currentNavHistory.slice();
 
   if (data.length > 140) {
     var step = Math.ceil(data.length / 140);
@@ -453,15 +464,16 @@ function renderSvgGraph(range) {
 
   var startItem = data[0];
   var endItem = data[data.length - 1];
-  var periodChange = ((endItem.nav - startItem.nav) / startItem.nav) * 100;
+  var periodChange = startItem.nav ? ((endItem.nav - startItem.nav) / startItem.nav) * 100 : 0;
   var sign = periodChange >= 0 ? "+" : "";
-  var color = periodChange >= 0 ? "#059669" : "#dc2626";
+  var lineColor = periodChange >= 0 ? "#059669" : "#dc2626";
+
   if (labelEl) {
-    labelEl.innerHTML = titleText + ' &nbsp;•&nbsp; <span style="color:' + color + '">' + sign + periodChange.toFixed(2) + '%</span>';
+    labelEl.innerHTML = titleText + ' &nbsp;•&nbsp; <span style="color:' + lineColor + ';font-weight:800;">' + sign + periodChange.toFixed(2) + '%</span>';
   }
 
-  var W = 900, H = 250;
-  var padL = 58, padR = 18, padT = 18, padB = 32;
+  var W = 900, H = 220;
+  var padL = 62, padR = 20, padT = 18, padB = 30;
   var chartW = W - padL - padR;
   var chartH = H - padT - padB;
 
@@ -469,40 +481,81 @@ function renderSvgGraph(range) {
   var minNav = Math.min.apply(null, navs);
   var maxNav = Math.max.apply(null, navs);
   var span = (maxNav - minNav) || 1;
+  var denom = Math.max(data.length - 1, 1);
 
   var points = data.map(function(d, i) {
-    var x = padL + (i / (data.length - 1)) * chartW;
+    var x = padL + (i / denom) * chartW;
     var y = padT + chartH - ((d.nav - minNav) / span) * chartH;
-    return { x: x, y: y };
+    return { x: x, y: y, nav: d.nav, dateStr: d.dateStr };
   });
 
-  var linePath = points.map(function(p, i) { return (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" ");
+  var linePath = points.map(function(p, i) {
+    return (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1);
+  }).join(" ");
+
   var lastP = points[points.length - 1];
   var firstP = points[0];
   var areaPath = linePath + " L" + lastP.x.toFixed(1) + "," + (padT + chartH) + " L" + firstP.x.toFixed(1) + "," + (padT + chartH) + " Z";
-
   var midNav = (minNav + maxNav) / 2;
   var midIdx = Math.floor(data.length / 2);
 
+  container.style.position = "relative";
   container.innerHTML =
-    '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%; height:100%; display:block; overflow:visible;">' +
+    '<div id="vw-chart-tip" style="display:none;position:absolute;top:6px;right:16px;background:#0b192c;color:#ffffff;padding:5px 11px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid #d4af37;pointer-events:none;z-index:5;"></div>' +
+    '<svg id="vw-nav-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%;height:100%;display:block;overflow:visible;cursor:crosshair;">' +
     '<defs><linearGradient id="vwGoldGrad" x1="0" y1="0" x2="0" y2="1">' +
-    '<stop offset="0%" stop-color="#d4af37" stop-opacity="0.38"/>' +
-    '<stop offset="100%" stop-color="#0b192c" stop-opacity="0.02"/>' +
+    '<stop offset="0%" stop-color="' + lineColor + '" stop-opacity="0.28"/>' +
+    '<stop offset="100%" stop-color="' + lineColor + '" stop-opacity="0.01"/>' +
     '</linearGradient></defs>' +
     '<line x1="' + padL + '" y1="' + padT + '" x2="' + (W - padR) + '" y2="' + padT + '" stroke="#e2e8f0" stroke-dasharray="4"/>' +
     '<line x1="' + padL + '" y1="' + (padT + chartH / 2) + '" x2="' + (W - padR) + '" y2="' + (padT + chartH / 2) + '" stroke="#e2e8f0" stroke-dasharray="4"/>' +
     '<line x1="' + padL + '" y1="' + (padT + chartH) + '" x2="' + (W - padR) + '" y2="' + (padT + chartH) + '" stroke="#cbd5e1"/>' +
-    '<text x="' + (padL - 8) + '" y="' + (padT + 4) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + maxNav.toFixed(1) + '</text>' +
-    '<text x="' + (padL - 8) + '" y="' + (padT + chartH / 2 + 4) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + midNav.toFixed(1) + '</text>' +
-    '<text x="' + (padL - 8) + '" y="' + (padT + chartH) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + minNav.toFixed(1) + '</text>' +
+    '<text x="' + (padL - 8) + '" y="' + (padT + 4) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + maxNav.toFixed(2) + '</text>' +
+    '<text x="' + (padL - 8) + '" y="' + (padT + chartH / 2 + 4) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + midNav.toFixed(2) + '</text>' +
+    '<text x="' + (padL - 8) + '" y="' + (padT + chartH) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + minNav.toFixed(2) + '</text>' +
     '<text x="' + padL + '" y="' + (H - 8) + '" text-anchor="start" font-size="11" fill="#64748b">' + startItem.dateStr + '</text>' +
     '<text x="' + (padL + chartW / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#64748b">' + data[midIdx].dateStr + '</text>' +
     '<text x="' + (W - padR) + '" y="' + (H - 8) + '" text-anchor="end" font-size="11" fill="#64748b">' + endItem.dateStr + '</text>' +
     '<path d="' + areaPath + '" fill="url(#vwGoldGrad)"/>' +
-    '<path d="' + linePath + '" fill="none" stroke="#0b192c" stroke-width="2.6" stroke-linejoin="round"/>' +
-    '<circle cx="' + lastP.x + '" cy="' + lastP.y + '" r="4.5" fill="#d4af37" stroke="#0b192c" stroke-width="2"/>' +
+    '<path d="' + linePath + '" fill="none" stroke="' + lineColor + '" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<line id="vw-hover-line" x1="' + lastP.x + '" y1="' + padT + '" x2="' + lastP.x + '" y2="' + (padT + chartH) + '" stroke="#94a3b8" stroke-dasharray="3" style="display:none;"/>' +
+    '<circle id="vw-hover-dot" cx="' + lastP.x + '" cy="' + lastP.y + '" r="4.8" fill="#d4af37" stroke="#0b192c" stroke-width="2"/>' +
     '</svg>';
+
+  var svgEl = document.getElementById("vw-nav-svg");
+  var tipEl = document.getElementById("vw-chart-tip");
+  var dotEl = document.getElementById("vw-hover-dot");
+  var vLineEl = document.getElementById("vw-hover-line");
+
+  if (svgEl && tipEl && dotEl && vLineEl) {
+    function handleMove(clientX) {
+      var rect = svgEl.getBoundingClientRect();
+      if (!rect.width) return;
+      var svgX = ((clientX - rect.left) / rect.width) * W;
+      var ratio = Math.max(0, Math.min(1, (svgX - padL) / chartW));
+      var idx = Math.round(ratio * (points.length - 1));
+      var pt = points[idx];
+      if (!pt) return;
+      dotEl.setAttribute("cx", pt.x.toFixed(1));
+      dotEl.setAttribute("cy", pt.y.toFixed(1));
+      vLineEl.setAttribute("x1", pt.x.toFixed(1));
+      vLineEl.setAttribute("x2", pt.x.toFixed(1));
+      vLineEl.style.display = "block";
+      tipEl.textContent = pt.dateStr + "  •  NAV: ₹" + pt.nav.toFixed(4);
+      tipEl.style.display = "block";
+    }
+
+    svgEl.addEventListener("mousemove", function(e) { handleMove(e.clientX); });
+    svgEl.addEventListener("touchmove", function(e) {
+      if (e.touches && e.touches[0]) handleMove(e.touches[0].clientX);
+    }, { passive: true });
+    svgEl.addEventListener("mouseleave", function() {
+      vLineEl.style.display = "none";
+      tipEl.style.display = "none";
+      dotEl.setAttribute("cx", lastP.x.toFixed(1));
+      dotEl.setAttribute("cy", lastP.y.toFixed(1));
+    });
+  }
 }
 
 // ==================== 6. LOGO LOADER + JPG POSTER EXPORT & WHATSAPP SHARE ====================
