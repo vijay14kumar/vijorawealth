@@ -1,55 +1,123 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Vijora Wealth | Live Mutual Fund NAV, NFO & NCD</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vijora Wealth | Live Mutual Fund NAV, NFO, NCD & Calculators</title>
+  <link rel="preconnect" href="https://googleapis.com" />
+  <link rel="preconnect" href="https://gstatic.com" crossorigin />
+  <link href="https://googleapis.com" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
-  <!-- Navbar -->
-  <nav class="vw-navbar">
+  <!-- TOP NAVIGATION BAR (No Duplicate Tabs Below) -->
+  <header class="vw-navbar">
     <div class="vw-container nav-flex">
-      <div class="brand-box">
-        <img src="logo.png" alt="Vijora Wealth Logo" class="brand-logo">
+      <div class="brand-box" onclick="switchSection('home')" style="cursor:pointer;">
+        <!-- Clean Shield Crest SVG Logo (No Crown) -->
+        <svg class="brand-svg-logo" xmlns="http://w3.org" viewBox="0 0 88 94" width="48" height="52">
+          <defs>
+            <linearGradient id="vwShieldGold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#F7E488"/>
+              <stop offset="50%" stop-color="#D4AF37"/>
+              <stop offset="100%" stop-color="#9E6F14"/>
+            </linearGradient>
+          </defs>
+          <path d="M12,14 Q44,6 76,14 L76,46 C76,66 60,79 44,87 C28,79 12,66 12,46 Z" fill="#0A192F" stroke="url(#vwShieldGold)" stroke-width="3.2"/>
+          <path d="M18,19 Q44,12 70,19 L70,45 C70,62 56,73 44,80 C32,73 18,62 18,45 Z" fill="none" stroke="url(#vwShieldGold)" stroke-width="1" opacity="0.65"/>
+          <path d="M22,31 L34,62 L44,35 L54,62 L66,31" fill="none" stroke="url(#vwShieldGold)" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M29,31 L39,55 L44,42 L49,55 L59,31" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+        </svg>
         <div>
           <div class="brand-title">VIJORA WEALTH</div>
-          <span class="brand-tagline">YOUR WEALTH, OUR COMMITMENT.</span>
+          <span class="brand-tagline">YOUR WEALTH, OUR COMMITMENT</span>
         </div>
       </div>
 
-      <!-- Navigation Tabs (Sirf Selected Tab Yellow/Gold Hoga) -->
-      <div class="nav-links">
-        <a href="javascript:void(0)" id="tab-mf" class="nav-btn active" onclick="switchSection('mf')">Live MF NAV</a>
-        <a href="javascript:void(0)" id="tab-nfo" class="nav-btn" onclick="switchSection('nfo')">Latest NFO</a>
-        <a href="javascript:void(0)" id="tab-ncd" class="nav-btn" onclick="switchSection('ncd')">High-Yield NCD</a>
-      </div>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <button id="tab-home" class="nav-btn active" onclick="switchSection('home')">Home</button>
+        <button id="tab-mf" class="nav-btn" onclick="switchSection('mf')">Live MF NAV</button>
+        <button id="tab-nfo" class="nav-btn" onclick="switchSection('nfo')">Latest NFO</button>
+        <button id="tab-ncd" class="nav-btn" onclick="switchSection('ncd')">High-Yield NCD</button>
+        <button id="tab-calc" class="nav-btn" onclick="switchSection('calc')">Calculators</button>
+      </nav>
     </div>
-  </nav>
+  </header>
 
-  <!-- Main Dashboard -->
   <main class="vw-container main-dashboard">
 
-    <!-- ========================================== -->
-    <!-- 1. LIVE MF NAV SECTION (Default Visible)   -->
-    <!-- ========================================== -->
-    <section id="section-mf" class="glass-panel vw-tab-panel" style="display: block;">
+    <!-- ==================== 1. HOME SECTION ==================== -->
+    <section id="section-home" class="tab-section">
+      <div class="hero-banner">
+        <div class="hero-content">
+          <span class="hero-pill">★ PREMIUM WEALTH MANAGEMENT • ARN-12345</span>
+          <h1>Build Long-Term Wealth with Confidence</h1>
+          <p>Mutual Funds • Latest NFOs • High-Yield Corporate NCDs • Smart Financial Planners</p>
+          <div class="hero-cta-group">
+            <button class="hero-btn-gold" onclick="switchSection('mf')">Explore Live MF NAV →</button>
+            <button class="hero-btn-outline" onclick="switchSection('nfo')">View Latest NFOs</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-cards-grid">
+        <div class="home-feature-card" onclick="switchSection('mf')">
+          <span class="badge-live">● LIVE AMFI NAV</span>
+          <h3>Live Mutual Fund NAVs</h3>
+          <p class="feature-highlight">All India Schemes Tracked</p>
+          <p class="feature-desc">Real-time NAV updates, trailing CAGR returns, interactive charts & instant client JPG report cards.</p>
+          <span class="feature-link">Check Live NAV →</span>
+        </div>
+
+        <div class="home-feature-card" onclick="switchSection('nfo')">
+          <span class="badge-nfo">● OPEN & UPCOMING</span>
+          <h3>Latest NFOs</h3>
+          <p class="feature-highlight" id="home-nfo-count">Active New Fund Offers</p>
+          <p class="feature-desc">Invest at initial ₹10 NAV. Download all active NFOs in a single branded JPG poster with one click.</p>
+          <span class="feature-link">View & Download NFOs →</span>
+        </div>
+
+        <div class="home-feature-card" onclick="switchSection('ncd')">
+          <span class="badge-ncd">● FIXED INCOME</span>
+          <h3>High-Yield NCDs</h3>
+          <p class="feature-highlight">Attractive Fixed Coupons</p>
+          <p class="feature-desc">Explore rated secured corporate bonds & non-convertible debentures with monthly/annual payout options.</p>
+          <span class="feature-link">Explore NCDs →</span>
+        </div>
+
+        <div class="home-feature-card" onclick="switchSection('calc')">
+          <span class="badge-live">● WEALTH PLANNER</span>
+          <h3>SIP & Lumpsum Calculators</h3>
+          <p class="feature-highlight">Smart Goal Projection</p>
+          <p class="feature-desc">Calculate future wealth with monthly SIP or one-time Lumpsum investment & share plans with clients.</p>
+          <span class="feature-link">Start Planning →</span>
+        </div>
+      </div>
+
+      <div class="trust-strip">
+        <span><strong>AMFI Registered Mutual Fund Distributor (ARN-12345)</strong></span>
+        <span>✓ 100% Transparent Advisory</span>
+        <span>📞 +91 96088 88804</span>
+        <span>✉ vijay14kumar@gmail.com</span>
+      </div>
+    </section>
+
+    <!-- ==================== 2. LIVE MF NAV SECTION ==================== -->
+    <section id="section-mf" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
           <span class="badge-live">● LIVE AMFI DATA</span>
           <h2>Mutual Fund Live Explorer</h2>
         </div>
-        <div id="search-status" class="sub-text">⚡ Instant Search Ready! Type The Fund Name.</div>
+        <p id="search-status" class="sub-text">⚡ Instant Search Ready! Type the fund name.</p>
       </div>
 
-      <!-- Search Box -->
       <div class="search-wrapper">
-        <input type="text" id="fund-search" class="vw-search-input" placeholder="🔍 Search any Mutual Fund (e.g. HDFC Small Cap, Nippon, SBI)...">
+        <input type="text" id="fund-search" class="vw-search-input" placeholder="🔍 Search any Mutual Fund (e.g., Mirae Asset Multicap, HDFC Manufacturing, SBI Energy)..." autocomplete="off" />
         <div id="search-results" class="search-dropdown"></div>
       </div>
 
-      <!-- Quick Chips -->
       <div class="quick-chips">
         <button class="chip-btn" onclick="selectQuickFund('151812')">Mirae Asset Multicap</button>
         <button class="chip-btn" onclick="selectQuickFund('152602')">HDFC Manufacturing</button>
@@ -58,16 +126,15 @@
         <button class="chip-btn" onclick="selectQuickFund('152027')">HSBC Consumption</button>
       </div>
 
-      <!-- Report Card Area -->
-      <div id="scheme-report-area" class="report-card" style="display: none;">
+      <div id="scheme-report-area" class="report-card" style="display:none;">
         <div class="report-top">
           <div>
             <h3 id="scheme-name" class="scheme-heading">Loading scheme...</h3>
             <p id="scheme-meta" class="scheme-sub">Category · Fund House</p>
           </div>
           <div class="report-actions">
-            <button id="whatsapp-share-btn" class="action-btn-green">📲 Share Report on WhatsApp</button>
-            <button id="download-jpg-btn" class="action-btn-navy">⬇ Save Report Card</button>
+            <button id="download-jpg-btn" class="action-btn-gold">⬇ Save Report Card (JPG)</button>
+            <button id="whatsapp-share-btn" class="action-btn-green">📲 Share on WhatsApp</button>
           </div>
         </div>
 
@@ -94,7 +161,6 @@
           </div>
         </div>
 
-        <!-- SVG Graph -->
         <div class="chart-container-box">
           <div class="chart-header">
             <span id="chart-range-label">NAV Growth Graph (1 Year)</span>
@@ -105,10 +171,9 @@
               <button class="range-btn" data-range="MAX">MAX</button>
             </div>
           </div>
-          <div id="svg-chart-box" class="canvas-holder">Loading Graph...</div>
+          <div id="svg-chart-box" class="canvas-holder"></div>
         </div>
 
-        <!-- Trailing Returns -->
         <div class="sub-block">
           <h4>Trailing Returns (All Periods) <span>• CAGR for &gt;1 Year</span></h4>
           <div class="metrics-6-grid">
@@ -121,7 +186,6 @@
           </div>
         </div>
 
-        <!-- Lumpsum Value -->
         <div class="sub-block">
           <h4>If You Invested ₹1,00,000 (Lumpsum Value Today)</h4>
           <div class="metrics-3-grid">
@@ -133,42 +197,112 @@
       </div>
     </section>
 
-    <!-- ========================================== -->
-    <!-- 2. LATEST NFO SECTION (Default Hidden)     -->
-    <!-- ========================================== -->
-    <section id="section-nfo" class="glass-panel vw-tab-panel" style="display: none;">
+    <!-- ==================== 3. LATEST NFO SECTION (WITH ONE-CLICK JPG POSTER) ==================== -->
+    <section id="section-nfo" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
-          <span class="badge-nfo">NEW FUND OFFERS</span>
-          <h2>Open & Upcoming NFOs</h2>
+          <span class="badge-nfo">● NEW FUND OFFERS</span>
+          <h2>Latest New Fund Offers (NFO)</h2>
+          <p class="sub-text" style="margin-top:4px;">Invest in new mutual funds at an initial NAV of ₹10</p>
         </div>
-        <div class="sub-text">Invest in new mutual funds at an initial NAV of ₹10</div>
+        <div class="nfo-header-actions">
+          <button id="download-all-nfo-btn" class="action-btn-gold" onclick="downloadAllNfoPoster()">
+            ⬇ Download All NFOs (JPG)
+          </button>
+          <button class="action-btn-green" onclick="shareAllNfoWhatsApp()">
+            📲 Share List on WhatsApp
+          </button>
+        </div>
       </div>
+
       <div id="nfo-grid" class="opportunities-grid"></div>
     </section>
 
-    <!-- ========================================== -->
-    <!-- 3. HIGH-YIELD NCD SECTION (Default Hidden) -->
-    <!-- ========================================== -->
-    <section id="section-ncd" class="glass-panel vw-tab-panel" style="display: none;">
+    <!-- ==================== 4. HIGH-YIELD NCD SECTION ==================== -->
+    <section id="section-ncd" class="glass-panel tab-section" style="display:none;">
       <div class="section-header">
         <div>
-          <span class="badge-ncd">FIXED INCOME • BONDS</span>
-          <h2>Active & Recent NCD Issues</h2>
+          <span class="badge-ncd">● FIXED INCOME • BONDS</span>
+          <h2>High-Yield Corporate NCD Issues</h2>
         </div>
-        <div class="sub-text">Corporate Bonds With Fixed Coupon Rates And Fixed Tenure</div>
+        <p class="sub-text">Corporate Bonds with Fixed Coupon Rates & Fixed Tenure</p>
       </div>
+
       <div id="ncd-grid" class="opportunities-grid"></div>
+    </section>
+
+    <!-- ==================== 5. CALCULATORS SECTION ==================== -->
+    <section id="section-calc" class="glass-panel tab-section" style="display:none;">
+      <div class="section-header">
+        <div>
+          <span class="badge-live">● FINANCIAL PLANNER</span>
+          <h2>SIP & Lumpsum Wealth Calculator</h2>
+        </div>
+        <div class="calc-mode-tabs">
+          <button id="mode-sip" class="range-btn active" onclick="setCalcMode('sip')">Monthly SIP</button>
+          <button id="mode-lumpsum" class="range-btn" onclick="setCalcMode('lumpsum')">One-Time Lumpsum</button>
+        </div>
+      </div>
+
+      <div class="calc-grid">
+        <div class="calc-inputs">
+          <div class="calc-field">
+            <div class="calc-label-row">
+              <label id="calc-amount-label">Monthly SIP Amount</label>
+              <strong id="calc-amount-display">₹10,000</strong>
+            </div>
+            <input type="range" id="calc-amount" min="500" max="200000" step="500" value="10000" oninput="updateCalculator()" />
+          </div>
+
+          <div class="calc-field">
+            <div class="calc-label-row">
+              <label>Expected Annual Return (%)</label>
+              <strong id="calc-rate-display">12%</strong>
+            </div>
+            <input type="range" id="calc-rate" min="6" max="24" step="0.5" value="12" oninput="updateCalculator()" />
+          </div>
+
+          <div class="calc-field">
+            <div class="calc-label-row">
+              <label>Investment Duration (Years)</label>
+              <strong id="calc-years-display">15 Years</strong>
+            </div>
+            <input type="range" id="calc-years" min="1" max="35" step="1" value="15" oninput="updateCalculator()" />
+          </div>
+        </div>
+
+        <div class="calc-summary-card">
+          <h4>Wealth Projection Summary</h4>
+          <div class="calc-result-row">
+            <span>Total Invested Amount</span>
+            <strong id="calc-invested">₹18,00,000</strong>
+          </div>
+          <div class="calc-result-row">
+            <span>Estimated Wealth Gain</span>
+            <strong id="calc-gain" style="color:#059669;">₹32,45,760</strong>
+          </div>
+          <div class="calc-total-box">
+            <span>TOTAL FUTURE VALUE</span>
+            <strong id="calc-total">₹50,45,760</strong>
+          </div>
+          <button class="action-btn-green" style="width:100%; margin-top:14px; padding:12px;" onclick="shareCalcOnWhatsApp()">
+            📲 Share Plan on WhatsApp
+          </button>
+        </div>
+      </div>
     </section>
 
   </main>
 
+  <!-- FOOTER -->
   <footer class="vw-footer">
     <div class="vw-container">
-      © 2026 <strong>Vijora Wealth</strong> — Your Wealth, Our Commitment. | Mutual Fund & NCD investments are subject to market and credit risks.
+      <p><strong>VIJORA WEALTH</strong> — Your Wealth, Our Commitment | AMFI Registered Mutual Fund Distributor (<strong>ARN-12345</strong>)</p>
+      <p style="margin-top:6px;">📞 +91 96088 88804 &nbsp;|&nbsp; ✉ vijay14kumar@gmail.com &nbsp;|&nbsp; 🌐 vijorawealth.com</p>
+      <p style="margin-top:8px; font-size:0.75rem; opacity:0.8;">© 2026 Vijora Wealth. Mutual Fund and NCD investments are subject to market and credit risks. Read all scheme-related documents carefully before investing.</p>
     </div>
   </footer>
 
-  <script src="script.js?v=20261225_v2"></script>
+  <script src="script.js"></script>
 </body>
 </html>
