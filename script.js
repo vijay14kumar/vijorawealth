@@ -595,4 +595,139 @@ async function bootApp() {
 
 if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", bootApp); }
 else { bootApp(); }
+
+// ==================== JPG REPORT DOWNLOAD & WHATSAPP SHARE ====================
+function getBrandLogo() {
+  return new Promise(function(resolve) {
+    var img = new Image();
+    img.onload = function() { resolve(img); };
+    img.onerror = function() { resolve(null); };
+    img.src = "./logo.jpg";
+  });
+}
+
+async function createAndExportMfJpg(isShare) {
+  var nameEl = findEl(["scheme-name", "schemeName", "schemeTitle", "fund-name"]) || getHeadingByText("Fund");
+  var metaEl = findEl(["scheme-meta", "schemeMeta", "schemeCategory", "fund-meta"]);
+  var navEl = findEl(["latest-nav", "latestNav", "nav-value", "navValue"]);
+  var dateEl = findEl(["nav-date", "navDate", "as-of-date"]);
+  var r1yEl = findEl(["ret-1y", "ret1y"]);
+  var r3yEl = findEl(["ret-3y", "ret3y"]);
+  var r5yEl = findEl(["ret-5y", "ret5y"]);
+  var rMaxEl = findEl(["return-max", "returnMax", "since-inception-return"]);
+
+  var name = nameEl ? nameEl.textContent.trim() : "Mutual Fund Scheme";
+  var meta = metaEl ? metaEl.textContent.trim() : "AMFI Verified";
+  var nav = navEl ? navEl.textContent.trim() : "—";
+  var navDate = dateEl ? dateEl.textContent.trim() : "";
+  var r1y = r1yEl ? r1yEl.textContent.trim() : "—";
+  var r3y = r3yEl ? r3yEl.textContent.trim() : "—";
+  var r5y = r5yEl ? r5yEl.textContent.trim() : "—";
+  var rMax = rMaxEl ? rMaxEl.textContent.trim() : "—";
+
+  var canvas = document.createElement("canvas");
+  canvas.width = 900;
+  canvas.height = 520;
+  var ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f4f7fb";
+  ctx.fillRect(0, 0, 900, 520);
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, 0, 900, 105);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, 105, 900, 5);
+
+  var logo = await getBrandLogo();
+  if (logo) {
+    ctx.drawImage(logo, 40, 18, 68, 68);
+  }
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 30px sans-serif";
+  ctx.fillText("VIJORA WEALTH", 122, 52);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 14px sans-serif";
+  ctx.fillText("YOUR WEALTH, OUR COMMITMENT  |  MUTUAL FUND FACT SHEET", 122, 80);
+
+  ctx.fillStyle = "#0b192c";
+  ctx.font = "bold 23px sans-serif";
+  ctx.fillText(name.slice(0, 58), 40, 155);
+  ctx.fillStyle = "#64748b";
+  ctx.font = "15px sans-serif";
+  ctx.fillText(meta.slice(0, 85), 40, 182);
+
+  function drawMetricBox(x, y, w, h, title, val) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "14px sans-serif";
+    ctx.fillText(title, x + 18, y + 32);
+    ctx.fillStyle = "#059669";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText(val, x + 18, y + 70);
+  }
+
+  drawMetricBox(40, 215, 260, 100, "Latest NAV (" + navDate + ")", nav);
+  drawMetricBox(320, 215, 260, 100, "1 Year Return", r1y);
+  drawMetricBox(600, 215, 260, 100, "Since Inception", rMax);
+  drawMetricBox(40, 335, 400, 95, "3 Years CAGR Return", r3y);
+  drawMetricBox(460, 335, 400, 95, "5 Years CAGR Return", r5y);
+
+  ctx.fillStyle = "#0b192c";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText("Contact Vijora Wealth (" + ARN_NUMBER + ") for SIP, Lumpsum, NFO & NCD Advisory  |  vijorawealth.com", 40, 480);
+
+  var fileName = name.replace(/[^a-z0-9]/gi, "_") + "_VijoraWealth.jpg";
+  var dataUrl = canvas.toDataURL("image/jpeg", 0.95);
+
+  if (!isShare) {
+    var link = document.createElement("a");
+    link.download = fileName;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return;
+  }
+
+  var shareMsg = "Vijora Wealth (" + ARN_NUMBER + ") - " + name + " | Latest NAV: " + nav;
+  canvas.toBlob(async function(blob) {
+    if (blob && navigator.canShare) {
+      var file = new File([blob], fileName, { type: "image/jpeg" });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: "Vijora Wealth", text: shareMsg });
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
+    }
+    var link = document.createElement("a");
+    link.download = fileName;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.open(WA_HOST + SL + "?text=" + encodeURIComponent(shareMsg), "_blank");
+  }, "image/jpeg", 0.95);
+}
+
+// Button Click Binding (ID aur Text dono se auto-detect)
+document.addEventListener("click", function(e) {
+  var btn = e.target.closest("button, a");
+  if (!btn) return;
+  var id = btn.id || "";
+  var txt = btn.textContent || "";
+  if (id === "download-jpg-btn" || id === "downloadJpgBtn" || txt.indexOf("Download Report (JPG)") !== -1) {
+    e.preventDefault();
+    createAndExportMfJpg(false);
+  } else if (id === "whatsapp-share-btn" || id === "whatsappShareBtn" || txt.indexOf("Share Report (JPG)") !== -1) {
+    e.preventDefault();
+    createAndExportMfJpg(true);
+  }
+});
+
 // PART 2 END
