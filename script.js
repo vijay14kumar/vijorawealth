@@ -14,13 +14,13 @@ var WHATSAPP_NUMBER = "919608888804";
 var ARN_NUMBER = "ARN-12345";
 var CONTACT_EMAIL = "support@vijorawealth.com";
 
-var S = String.fromCharCode(47);
-var D = String.fromCharCode(46);
-var MF_HOST = "https:" + S + S + "api" + D + "mfapi" + D + "in" + S + "mf";
-var AMFI_TXT_URL = "https:" + S + S + "www" + D + "amfiindia" + D + "com" + S + "spages" + S + "NAVAll" + D + "txt";
-var PROXY_ALLORIGINS = "https:" + S + S + "api" + D + "allorigins" + D + "win" + S + "raw?url=";
-var PROXY_CORS = "https:" + S + S + "corsproxy" + D + "io" + S + "?";
-var WA_HOST = "https:" + S + S + "wa" + D + "me";
+var SL = String.fromCharCode(47);
+var DT = String.fromCharCode(46);
+var MF_HOST = "https:" + SL + SL + "api" + DT + "mfapi" + DT + "in" + SL + "mf";
+var AMFI_TXT_URL = "https:" + SL + SL + "www" + DT + "amfiindia" + DT + "com" + SL + "spages" + SL + "NAVAll" + DT + "txt";
+var PROXY_1 = "https:" + SL + SL + "api" + DT + "allorigins" + DT + "win" + SL + "raw?url=";
+var PROXY_2 = "https:" + SL + SL + "corsproxy" + DT + "io" + SL + "?";
+var WA_HOST = "https:" + SL + SL + "wa" + DT + "me";
 
 var allSchemes = [];
 var localNavMap = {};
@@ -45,7 +45,7 @@ function getStatusElement() {
       el.children.length === 0 &&
       (el.textContent.indexOf("Instant Search Ready") !== -1 ||
         el.textContent.indexOf("Live Search Ready") !== -1 ||
-        el.textContent.indexOf("Loading All India") !== -1)
+        el.textContent.indexOf("Loading Mutual Fund") !== -1)
     ) {
       return el;
     }
@@ -61,7 +61,6 @@ async function initMutualFunds() {
     statusEl.style.color = "#d97706";
   }
 
-  // Step 1: Load scheme codes & names from GitHub nav_data.json
   await loadLocalBackupJson();
 
   if (allSchemes.length > 0) {
@@ -72,9 +71,8 @@ async function initMutualFunds() {
     return;
   }
 
-  // Step 2: Fallback to browser localStorage cache
   try {
-    var saved = localStorage.getItem("vw_master_schemes_v8");
+    var saved = localStorage.getItem("vw_master_schemes_v10");
     if (saved) {
       var parsed = JSON.parse(saved);
       if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
@@ -88,7 +86,6 @@ async function initMutualFunds() {
     }
   } catch (e) {}
 
-  // Step 3: Fallback to MFAPI master list
   try {
     var res = await fetchJsonWithFallback(MF_HOST, 15000);
     if (Array.isArray(res) && res.length > 5000) {
@@ -98,7 +95,7 @@ async function initMutualFunds() {
         statusEl.style.color = "#059669";
       }
       try {
-        localStorage.setItem("vw_master_schemes_v8", JSON.stringify({ time: Date.now(), data: res }));
+        localStorage.setItem("vw_master_schemes_v10", JSON.stringify({ time: Date.now(), data: res }));
       } catch (e) {}
       return;
     }
@@ -149,12 +146,11 @@ function mergeSchemeLists(apiList) {
   }
 }
 
-// Fetch JSON helper with direct + CORS-safe proxy fallbacks
 async function fetchJsonWithFallback(targetUrl, timeoutMs) {
   var endpoints = [
     targetUrl,
-    PROXY_ALLORIGINS + encodeURIComponent(targetUrl),
-    PROXY_CORS + encodeURIComponent(targetUrl)
+    PROXY_1 + encodeURIComponent(targetUrl),
+    PROXY_2 + encodeURIComponent(targetUrl)
   ];
 
   for (var i = 0; i < endpoints.length; i++) {
@@ -171,13 +167,12 @@ async function fetchJsonWithFallback(targetUrl, timeoutMs) {
   throw new Error("All endpoints failed for " + targetUrl);
 }
 
-// Direct AMFI India NAVAll.txt fallback parser (if MFAPI is slow)
 async function fetchFromAmfiLive(code) {
   try {
     if (!amfiLiveMap) {
       var endpoints = [
-        PROXY_ALLORIGINS + encodeURIComponent(AMFI_TXT_URL),
-        PROXY_CORS + encodeURIComponent(AMFI_TXT_URL)
+        PROXY_1 + encodeURIComponent(AMFI_TXT_URL),
+        PROXY_2 + encodeURIComponent(AMFI_TXT_URL)
       ];
       var rawTxt = "";
       for (var i = 0; i < endpoints.length; i++) {
@@ -263,9 +258,9 @@ if (searchInput && dropdown) {
 
     searchTimeout = setTimeout(async function() {
       try {
-        var apiMatches = await fetchJsonWithFallback(MF_HOST + S + "search?q=" + encodeURIComponent(query), 10000);
+        var apiMatches = await fetchJsonWithFallback(MF_HOST + SL + "search?q=" + encodeURIComponent(query), 10000);
         if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
-          var broad = await fetchJsonWithFallback(MF_HOST + S + "search?q=" + encodeURIComponent(words[0]), 10000);
+          var broad = await fetchJsonWithFallback(MF_HOST + SL + "search?q=" + encodeURIComponent(words[0]), 10000);
           apiMatches = broad.filter(function(s) {
             var lower = s.schemeName.toLowerCase();
             return words.every(function(w) { return lower.indexOf(w) !== -1; });
@@ -307,7 +302,7 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
-// ==================== 4. LOAD SCHEME DETAILS (LIVE NAV + AMFI + FULL HISTORY) ====================
+// ==================== 4. LOAD SCHEME DETAILS ====================
 async function loadSchemeDetails(code) {
   code = String(code);
 
@@ -330,7 +325,6 @@ async function loadSchemeDetails(code) {
   setElText("latest-nav", !isNaN(localNavVal) && localNavVal > 0 ? "₹" + localNavVal.toFixed(4) : "Loading…");
   setElText("nav-date", initialDate);
 
-  // Reset metrics while loading new scheme
   ["top-1y-return", "return-max", "ret-1m", "ret-3m", "ret-6m", "ret-1y", "ret-3y", "ret-5y", "lump-1y", "lump-3y", "lump-5y", "week-52-range", "inception-date"].forEach(function(id) {
     setElText(id, "—");
   });
@@ -340,8 +334,7 @@ async function loadSchemeDetails(code) {
     chartBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-weight:600;">⏳ Fetching Live AMFI NAV & Growth Chart...</div>';
   }
 
-  // Step 1: Fast /latest endpoint so Latest NAV appears within 1 second
-  fetchJsonWithFallback(MF_HOST + S + code + S + "latest", 8000)
+  fetchJsonWithFallback(MF_HOST + SL + code + SL + "latest", 8000)
     .then(function(latestJson) {
       if (!schemeCache[code] && latestJson && Array.isArray(latestJson.data) && latestJson.data.length > 0) {
         var meta = latestJson.meta || {};
@@ -360,9 +353,8 @@ async function loadSchemeDetails(code) {
     })
     .catch(function() {});
 
-  // Step 2: Full history endpoint for trailing returns, 52W range & interactive chart
   try {
-    var fullJson = await fetchJsonWithFallback(MF_HOST + S + code, 18000);
+    var fullJson = await fetchJsonWithFallback(MF_HOST + SL + code, 18000);
     if (fullJson && Array.isArray(fullJson.data) && fullJson.data.length > 0) {
       schemeCache[code] = fullJson;
       applySchemeData(fullJson, code);
@@ -372,7 +364,6 @@ async function loadSchemeDetails(code) {
     console.warn("Full history fetch error for " + code, e);
   }
 
-  // Step 3: Direct AMFI India NAVAll.txt fallback if history API timed out
   var amfiEntry = await fetchFromAmfiLive(code);
   if (amfiEntry && !schemeCache[code]) {
     setElText("scheme-name", amfiEntry.name || initialName);
@@ -380,7 +371,7 @@ async function loadSchemeDetails(code) {
     setElText("latest-nav", "₹" + amfiEntry.nav.toFixed(4));
     setElText("nav-date", "As on " + amfiEntry.date + " (AMFI Live)");
     if (chartBox) {
-      chartBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-weight:600;">✓ Live AMFI NAV Loaded (Chart history server temporarily busy — click fund again to reload graph)</div>';
+      chartBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-weight:600;">✓ Live AMFI NAV Loaded</div>';
     }
     return;
   }
@@ -698,7 +689,7 @@ async function handlePosterExport(canvas, filename, captionText, isShare) {
     }
 
     triggerCanvasDownload(canvas, filename);
-    window.open(WA_HOST + S + "?text=" + encodeURIComponent(captionText), "_blank");
+    window.open(WA_HOST + SL + "?text=" + encodeURIComponent(captionText), "_blank");
   }, "image/jpeg", 0.95);
 }
 
@@ -891,7 +882,7 @@ async function renderOpportunities() {
         '<div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>' +
         '<div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>' + nfo.amc + '</strong></div>' +
         '</div></div>' +
-        '<a href="' + WA_HOST + S + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Apply / Details on WhatsApp</a></div>'
+        '<a href="' + WA_HOST + SL + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Apply / Details on WhatsApp</a></div>'
       );
     }).join("");
   }
@@ -914,7 +905,7 @@ async function renderOpportunities() {
         '<div class="metric-item"><span>Face Value</span><strong>' + ncd.faceValue + '</strong></div>' +
         '<div class="metric-item"><span>Min. Investment</span><strong>' + ncd.minInvest + '</strong></div>' +
         '</div></div>' +
-        '<a href="' + WA_HOST + S + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Request NCD Form on WhatsApp</a></div>'
+        '<a href="' + WA_HOST + SL + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Request NCD Form on WhatsApp</a></div>'
       );
     }).join("");
   }
@@ -1107,7 +1098,7 @@ function safeExportCanvas(canvas, filename, captionText, isShare) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    window.open(WA_HOST + S + "?text=" + encodeURIComponent(captionText), "_blank");
+    window.open(WA_HOST + SL + "?text=" + encodeURIComponent(captionText), "_blank");
   }, "image/jpeg", 0.95);
 }
 
@@ -1139,4 +1130,33 @@ async function downloadAllNfoPoster(isShare) {
     var y = 200 + i * 120;
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(48, y, 984, 104);
-    ctx.strokeStyle = "#cbd5e
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeRect(48, y, 984, 104);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(48, y, 7, 104);
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(nfo.name, 72, y + 36);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "15px sans-serif";
+    ctx.fillText(nfo.amc + " | " + nfo.category, 72, y + 62);
+    ctx.fillStyle = "#059669";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("Open: " + nfo.openDate + " | Close: " + nfo.closeDate + " | Min: " + nfo.minInvest, 72, y + 86);
+  });
+
+  var fy = canvas.height - 115;
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, fy, canvas.width, 115);
+  ctx.fillStyle = "#f7e488";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | vijorawealth.com", 48, fy + 48);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "13px sans-serif";
+  ctx.fillText("Mutual Fund investments are subject to market risks. Read all scheme related documents carefully.", 48, fy + 82);
+
+  safeExportCanvas(canvas, "Vijora_Wealth_Latest_NFOs.jpg", "VIJORA WEALTH (" + ARN_NUMBER + ") - Latest Active NFOs", !!isShare);
+}
+
+async function downloadAllNcdPoster(isShare) {
+  var list = (typeof displayedNCDList !== "undefined" && displayedNCDList.length > 0) ? displayedNCDList : fallbackNCDs;
