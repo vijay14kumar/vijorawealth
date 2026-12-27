@@ -54,7 +54,7 @@ async function initMutualFunds() {
     statusEl.style.color = "#d97706";
   }
 
-  // Primary Source: GitHub nav_data.json
+  // Step 1: Load scheme codes & names from GitHub nav_data.json
   await loadLocalBackupJson();
 
   if (allSchemes.length > 0) {
@@ -65,9 +65,9 @@ async function initMutualFunds() {
     return;
   }
 
-  // Backup 2: Browser localStorage
+  // Step 2: Fallback to browser localStorage cache
   try {
-    var saved = localStorage.getItem("vw_master_schemes_v6");
+    var saved = localStorage.getItem("vw_master_schemes_v7");
     if (saved) {
       var parsed = JSON.parse(saved);
       if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
@@ -81,9 +81,9 @@ async function initMutualFunds() {
     }
   } catch (e) {}
 
-  // Backup 3: MFAPI Master List
+  // Step 3: Fallback to MFAPI master list
   try {
-    var res = await fetchWithFallback(MF_HOST, 15000);
+    var res = await fetchJsonWithFallback(MF_HOST, 15000);
     if (Array.isArray(res) && res.length > 5000) {
       mergeSchemeLists(res);
       if (statusEl) {
@@ -91,7 +91,7 @@ async function initMutualFunds() {
         statusEl.style.color = "#059669";
       }
       try {
-        localStorage.setItem("vw_master_schemes_v6", JSON.stringify({ time: Date.now(), data: res }));
+        localStorage.setItem("vw_master_schemes_v7", JSON.stringify({ time: Date.now(), data: res }));
       } catch (e) {}
       return;
     }
@@ -108,34 +108,21 @@ async function loadLocalBackupJson() {
     var res = await fetch("./nav_data.json?t=" + Date.now());
     if (!res.ok) return;
     var json = await res.json();
-    if (!json) return;
+    if (!Array.isArray(json)) return;
 
     var existingCodes = new Set(allSchemes.map(function(s) { return String(s.schemeCode); }));
 
-    if (Array.isArray(json)) {
-      json.forEach(function(item) {
-        var code = String(item.c || item.schemeCode || item.code || item.scheme_code || "");
-        var name = item.n || item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name);
-        if (code) {
-          localNavMap[code] = item;
-          if (name && !existingCodes.has(code)) {
-            existingCodes.add(code);
-            allSchemes.push({ schemeCode: code, schemeName: name });
-          }
-        }
-      });
-    } else if (typeof json === "object") {
-      var source = json.schemes || json.data || json;
-      Object.keys(source).forEach(function(k) {
-        var val = source[k];
-        var code = String(val.c || val.schemeCode || val.code || k);
-        var name = val.n || val.schemeName || val.scheme_name || (val.meta && val.meta.scheme_name);
-        localNavMap[code] = val;
+    for (var i = 0; i < json.length; i++) {
+      var item = json[i];
+      var code = String(item.c || item.schemeCode || "");
+      var name = item.n || item.schemeName || "";
+      if (code) {
+        localNavMap[code] = item;
         if (name && !existingCodes.has(code)) {
           existingCodes.add(code);
           allSchemes.push({ schemeCode: code, schemeName: name });
         }
-      });
+      }
     }
   } catch (e) {
     console.warn("GitHub nav_data.json load error:", e);
@@ -155,8 +142,8 @@ function mergeSchemeLists(apiList) {
   }
 }
 
-// Fetch helper with working CORS-safe proxy fallbacks
-async function fetchWithFallback(targetUrl, timeoutMs) {
+// Fetch helper with direct + CORS-safe proxy fallbacks
+async function fetchJsonWithFallback(targetUrl, timeoutMs) {
   var endpoints = [
     targetUrl,
     "https://allorigins.win" + encodeURIComponent(targetUrl),
@@ -174,7 +161,7 @@ async function fetchWithFallback(targetUrl, timeoutMs) {
       if (data) return data;
     } catch (e) {}
   }
-  throw new Error("Endpoints unreachable for " + targetUrl);
+  throw new Error("All endpoints failed for " + targetUrl);
 }
 
 // ==================== 3. SEARCH LOGIC ====================
@@ -210,9 +197,9 @@ if (searchInput && dropdown) {
 
     searchTimeout = setTimeout(async function() {
       try {
-        var apiMatches = await fetchWithFallback(MF_HOST + "/search?q=" + encodeURIComponent(query), 10000);
+        var apiMatches = await fetchJsonWithFallback(MF_HOST + "/search?q=" + encodeURIComponent(query), 10000);
         if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
-          var broad = await fetchWithFallback(MF_HOST + "/search?q=" + encodeURIComponent(words[0]), 10000);
+          var broad = await fetchJsonWithFallback(MF_HOST + "/search?q=" + encodeURIComponent(words[0]), 10000);
           apiMatches = broad.filter(function(s) {
             var lower = s.schemeName.toLowerCase();
             return words.every(function(w) { return lower.indexOf(w) !== -1; });
@@ -254,38 +241,7 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
-// ==================== 4. LOAD SCHEME DETAILS ====================
-function applyLocalSnapshotFallback(code) {
-  var item = localNavMap[code];
-  if (!item) return false;
-
-  var navVal = parseFloat(item.v || item.nav || item.latest_nav || (item.data && item.data[0] && item.data[0].nav));
-  var navDate = item.d || item.date || item.nav_date || (item.data && item.data[0] && item.data[0].date) || "Latest AMFI";
-  var sName = item.n || item.schemeName || item.scheme_name || (item.meta && item.meta.scheme_name) || "Mutual Fund Scheme";
-  var sCat = item.category || item.scheme_category || (item.meta && item.meta.scheme_category) || "Mutual Fund";
-  var sAmc = item.amc || item.fund_house || (item.meta && item.meta.fund_house) || "AMFI Verified";
-
-  if (!isNaN(navVal) && navVal > 0) {
-    setElText("scheme-name", sName);
-    setElText("scheme-meta", sCat + " · " + sAmc + " · Code: " + code);
-    setElText("latest-nav", "₹" + navVal.toFixed(4));
-    setElText("nav-date", "As on " + navDate);
-    setElText("week-52-range", "₹" + navVal.toFixed(2) + " / ₹" + navVal.toFixed(2));
-    setElText("inception-date", "GitHub Daily NAV");
-
-    var container = document.getElementById("svg-chart-box");
-    if (container && (!currentNavHistory || currentNavHistory.length < 2)) {
-      container.innerHTML =
-        '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#475569;text-align:center;padding:16px;">' +
-        '<div style="font-weight:700;color:#0b192c;margin-bottom:4px;">Latest AMFI NAV: ₹' + navVal.toFixed(4) + ' (' + navDate + ')</div>' +
-        '<div style="font-size:12px;">Loading historical NAV chart & CAGR returns...</div>' +
-        '</div>';
-    }
-    return true;
-  }
-  return false;
-}
-
+// ==================== 4. LOAD SCHEME DETAILS (FAST /latest + FULL HISTORY) ====================
 async function loadSchemeDetails(code) {
   code = String(code);
 
@@ -297,36 +253,60 @@ async function loadSchemeDetails(code) {
     return;
   }
 
-  // Step 1: Instantly display GitHub nav_data.json latest NAV
-  var hasLocalSnapshot = applyLocalSnapshotFallback(code);
-  if (!hasLocalSnapshot) {
-    var matchedScheme = allSchemes.find(function(s) { return String(s.schemeCode) === code; });
-    setElText("scheme-name", matchedScheme ? matchedScheme.schemeName : "Loading scheme data...");
-    setElText("latest-nav", "Loading…");
+  var localItem = localNavMap[code];
+  var matchedScheme = allSchemes.find(function(s) { return String(s.schemeCode) === code; });
+  var initialName = (localItem && localItem.n) || (matchedScheme && matchedScheme.schemeName) || "Loading scheme data...";
+  var initialDate = (localItem && localItem.d) ? "As on " + localItem.d : "Fetching latest NAV…";
+
+  setElText("scheme-name", initialName);
+  setElText("scheme-meta", "Mutual Fund · AMFI Verified · Code: " + code);
+  setElText("latest-nav", "Loading…");
+  setElText("nav-date", initialDate);
+
+  // Reset old metrics while loading new scheme
+  ["top-1y-return", "return-max", "ret-1m", "ret-3m", "ret-6m", "ret-1y", "ret-3y", "ret-5y", "lump-1y", "lump-3y", "lump-5y", "week-52-range"].forEach(function(id) {
+    setElText(id, "—");
+  });
+
+  var chartBox = document.getElementById("svg-chart-box");
+  if (chartBox) {
+    chartBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-weight:600;">⏳ Loading Live NAV & Growth Chart...</div>';
   }
 
-  // Step 2: Use full history if stored inside nav_data.json
-  if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
-    schemeCache[code] = localNavMap[code];
-    applySchemeData(localNavMap[code], code);
-    return;
-  }
+  // Step 1: Fast /latest endpoint so Latest NAV appears within 1 second
+  fetchJsonWithFallback(MF_HOST + "/" + code + "/latest", 8000)
+    .then(function(latestJson) {
+      if (!schemeCache[code] && latestJson && Array.isArray(latestJson.data) && latestJson.data.length > 0) {
+        var meta = latestJson.meta || {};
+        var latestEntry = latestJson.data[0];
+        var navNum = parseFloat(latestEntry.nav);
+        if (meta.scheme_name) setElText("scheme-name", meta.scheme_name);
+        setElText(
+          "scheme-meta",
+          (meta.scheme_category || "Mutual Fund") + " · " + (meta.fund_house || "AMFI Verified") + " · Code: " + code
+        );
+        if (!isNaN(navNum)) {
+          setElText("latest-nav", "₹" + navNum.toFixed(4));
+          setElText("nav-date", "As on " + latestEntry.date);
+        }
+      }
+    })
+    .catch(function() {});
 
-  // Step 3: Fetch full history & live NAV from MFAPI (direct + proxy fallback)
+  // Step 2: Full history endpoint for trailing returns, 52W range & interactive chart
   try {
-    var json = await fetchWithFallback(MF_HOST + "/" + code, 15000);
-    if (json && Array.isArray(json.data) && json.data.length > 0) {
-      schemeCache[code] = json;
-      applySchemeData(json, code);
+    var fullJson = await fetchJsonWithFallback(MF_HOST + "/" + code, 18000);
+    if (fullJson && Array.isArray(fullJson.data) && fullJson.data.length > 0) {
+      schemeCache[code] = fullJson;
+      applySchemeData(fullJson, code);
       return;
     }
   } catch (e) {
-    console.warn("History fetch failed for code " + code, e);
+    console.warn("Full history fetch error for " + code, e);
   }
 
-  if (!hasLocalSnapshot) {
-    setElText("latest-nav", "Server Busy");
-    setElText("nav-date", "Click fund again to retry");
+  if (!schemeCache[code]) {
+    setElText("nav-date", "Slow API — click fund again to retry chart");
   }
 }
 
@@ -1135,4 +1115,14 @@ async function downloadAllNcdPoster(isShare) {
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(48, y, 984, 104);
     ctx.strokeStyle = "#cbd5e1";
-    ctx
+    ctx.strokeRect(48, y, 984, 104);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(48, y, 7, 104);
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(ncd.name, 72, y + 36);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "15px sans-serif";
+    ctx.fillText("Rating: " + ncd.rating + " | " + ncd.security + " | Payout: " + ncd.payout, 72, y + 62);
+    ctx.fillStyle = "#059669";
+    ctx.font
