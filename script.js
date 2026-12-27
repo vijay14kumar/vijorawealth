@@ -278,7 +278,9 @@ function selectScheme(code) {
 }
 
 function selectQuickFund(code) { loadSchemeDetails(code); }
+
 // PART 1 END
+
 function setSchemeTitleText(text) {
   var el = findEl(["scheme-name", "schemeName", "schemeTitle", "fund-name"]) || getHeadingByText("Loading scheme");
   if (el) el.textContent = text;
@@ -453,24 +455,101 @@ function renderSvgGraph(range) {
   var cutoff = latest.dateObj.getTime() - days * 86400000;
   var data = range === "MAX" ? currentNavHistory.slice() : currentNavHistory.filter(function(d) { return d.dateObj.getTime() >= cutoff; });
   if (data.length < 2) data = currentNavHistory.slice();
-  if (data.length > 140) {
-    var step = Math.ceil(data.length / 140);
+  if (data.length > 150) {
+    var step = Math.ceil(data.length / 150);
     data = data.filter(function(_, idx) { return idx % step === 0 || idx === data.length - 1; });
   }
 
-  var periodChange = data[0].nav ? ((data[data.length - 1].nav - data[0].nav) / data[0].nav) * 100 : 0;
+  var startItem = data[0];
+  var endItem = data[data.length - 1];
+  var periodChange = startItem.nav ? ((endItem.nav - startItem.nav) / startItem.nav) * 100 : 0;
   var lineColor = periodChange >= 0 ? "#059669" : "#dc2626";
-  if (labelEl) labelEl.innerHTML = "NAV Growth (" + range + ") &nbsp;•&nbsp; <span style='color:" + lineColor + ";font-weight:800;'>" + (periodChange >= 0 ? "+" : "") + periodChange.toFixed(2) + "%</span>";
+  if (labelEl) {
+    labelEl.innerHTML = "NAV Growth (" + range + ") &nbsp;•&nbsp; <span style='color:" + lineColor + ";font-weight:800;'>" + (periodChange >= 0 ? "+" : "") + periodChange.toFixed(2) + "%</span>";
+  }
 
-  var W = 900, H = 220, padL = 62, padR = 20, padT = 18, padB = 30, chartW = W - padL - padR, chartH = H - padT - padB;
+  var W = 900, H = 220, padL = 62, padR = 20, padT = 18, padB = 30;
+  var chartW = W - padL - padR, chartH = H - padT - padB;
   var navs = data.map(function(d) { return d.nav; });
-  var minNav = Math.min.apply(null, navs), maxNav = Math.max.apply(null, navs), span = (maxNav - minNav) || 1, denom = Math.max(data.length - 1, 1);
-  var points = data.map(function(d, i) { return { x: padL + (i / denom) * chartW, y: padT + chartH - ((d.nav - minNav) / span) * chartH, nav: d.nav, dateStr: d.dateStr }; });
+  var minNav = Math.min.apply(null, navs), maxNav = Math.max.apply(null, navs);
+  var span = (maxNav - minNav) || 1, denom = Math.max(data.length - 1, 1);
+
+  var points = data.map(function(d, i) {
+    return {
+      x: padL + (i / denom) * chartW,
+      y: padT + chartH - ((d.nav - minNav) / span) * chartH,
+      nav: d.nav,
+      dateStr: d.dateStr
+    };
+  });
+
   var linePath = points.map(function(p, i) { return (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" ");
   var lastP = points[points.length - 1], firstP = points[0];
   var areaPath = linePath + " L" + lastP.x.toFixed(1) + "," + (padT + chartH) + " L" + firstP.x.toFixed(1) + "," + (padT + chartH) + " Z";
+  var midNav = (minNav + maxNav) / 2;
+  var midIdx = Math.floor(data.length / 2);
 
-  container.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%;height:100%;display:block;"><path d="' + areaPath + '" fill="' + lineColor + '" fill-opacity="0.15"/><path d="' + linePath + '" fill="none" stroke="' + lineColor + '" stroke-width="2.6"/><circle cx="' + lastP.x.toFixed(1) + '" cy="' + lastP.y.toFixed(1) + '" r="4.5" fill="#d4af37"/></svg>';
+  container.style.position = "relative";
+  container.innerHTML =
+    '<div id="vw-chart-tip" style="display:none;position:absolute;top:6px;left:50%;transform:translateX(-50%);background:#0b192c;color:#ffffff;padding:5px 12px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid #d4af37;box-shadow:0 4px 12px rgba(0,0,0,0.18);pointer-events:none;white-space:nowrap;z-index:10;"></div>' +
+    '<svg id="vw-nav-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%;height:100%;display:block;overflow:visible;cursor:crosshair;">' +
+    '<defs><linearGradient id="vwAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0%" stop-color="' + lineColor + '" stop-opacity="0.28"/>' +
+    '<stop offset="100%" stop-color="' + lineColor + '" stop-opacity="0.01"/>' +
+    '</linearGradient></defs>' +
+    '<line x1="' + padL + '" y1="' + padT + '" x2="' + (W - padR) + '" y2="' + padT + '" stroke="#e2e8f0" stroke-dasharray="4"/>' +
+    '<line x1="' + padL + '" y1="' + (padT + chartH / 2) + '" x2="' + (W - padR) + '" y2="' + (padT + chartH / 2) + '" stroke="#e2e8f0" stroke-dasharray="4"/>' +
+    '<line x1="' + padL + '" y1="' + (padT + chartH) + '" x2="' + (W - padR) + '" y2="' + (padT + chartH) + '" stroke="#cbd5e1"/>' +
+    '<text x="' + (padL - 8) + '" y="' + (padT + 4) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + maxNav.toFixed(2) + '</text>' +
+    '<text x="' + (padL - 8) + '" y="' + (padT + chartH / 2 + 4) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + midNav.toFixed(2) + '</text>' +
+    '<text x="' + (padL - 8) + '" y="' + (padT + chartH) + '" text-anchor="end" font-size="11" fill="#64748b">₹' + minNav.toFixed(2) + '</text>' +
+    '<text x="' + padL + '" y="' + (H - 8) + '" text-anchor="start" font-size="11" fill="#64748b">' + startItem.dateStr + '</text>' +
+    '<text x="' + (padL + chartW / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#64748b">' + data[midIdx].dateStr + '</text>' +
+    '<text x="' + (W - padR) + '" y="' + (H - 8) + '" text-anchor="end" font-size="11" fill="#64748b">' + endItem.dateStr + '</text>' +
+    '<path d="' + areaPath + '" fill="url(#vwAreaGrad)"/>' +
+    '<path d="' + linePath + '" fill="none" stroke="' + lineColor + '" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<line id="vw-hover-line" x1="' + lastP.x.toFixed(1) + '" y1="' + padT + '" x2="' + lastP.x.toFixed(1) + '" y2="' + (padT + chartH) + '" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3" style="display:none;"/>' +
+    '<circle id="vw-hover-dot" cx="' + lastP.x.toFixed(1) + '" cy="' + lastP.y.toFixed(1) + '" r="5" fill="#d4af37" stroke="#0b192c" stroke-width="2"/>' +
+    '</svg>';
+
+  var svgEl = document.getElementById("vw-nav-svg");
+  var tipEl = document.getElementById("vw-chart-tip");
+  var dotEl = document.getElementById("vw-hover-dot");
+  var vLineEl = document.getElementById("vw-hover-line");
+
+  if (svgEl && tipEl && dotEl && vLineEl) {
+    function movePointer(clientX) {
+      var rect = svgEl.getBoundingClientRect();
+      if (!rect.width) return;
+      var svgX = ((clientX - rect.left) / rect.width) * W;
+      var ratio = Math.max(0, Math.min(1, (svgX - padL) / chartW));
+      var idx = Math.round(ratio * (pts.length - 1));
+      var pt = pts[idx];
+      if (!pt) return;
+
+      dotEl.setAttribute("cx", pt.x.toFixed(1));
+      dotEl.setAttribute("cy", pt.y.toFixed(1));
+      vLineEl.setAttribute("x1", pt.x.toFixed(1));
+      vLineEl.setAttribute("x2", pt.x.toFixed(1));
+      vLineEl.style.display = "block";
+
+      var pctPos = (pt.x / W) * 100;
+      tipEl.style.left = Math.max(16, Math.min(84, pctPos)) + "%";
+      tipEl.innerHTML = pt.dateStr + " &nbsp;•&nbsp; <span style='color:#f7e488;'>NAV: ₹" + pt.nav.toFixed(4) + "</span>";
+      tipEl.style.display = "block";
+    }
+
+    svgEl.addEventListener("mousemove", function(e) { movePointer(e.clientX); });
+    svgEl.addEventListener("touchmove", function(e) {
+      if (e.touches && e.touches[0]) movePointer(e.touches[0].clientX);
+    }, { passive: true });
+    svgEl.addEventListener("mouseleave", function() {
+      vLineEl.style.display = "none";
+      tipEl.style.display = "none";
+      dotEl.setAttribute("cx", lastP.x.toFixed(1));
+      dotEl.setAttribute("cy", lastP.y.toFixed(1));
+    });
+  }
 }
 
 var calcMode = "sip";
