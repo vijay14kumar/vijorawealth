@@ -1,9 +1,10 @@
-name: Auto Update AMFI NAV & AUM
+name: Auto Update AMFI NAV Data
 
 on:
   schedule:
-    - cron: '0 18 * * *'  # Har raat 11:30 PM IST par auto-run
-  workflow_dispatch:        # Manual run button ke liye
+    # Roz raat 11:30 PM IST (18:00 UTC) par chalega
+    - cron: '0 18 * * *'
+  workflow_dispatch: # Manual "Run workflow" button ke liye
 
 permissions:
   contents: write
@@ -12,20 +13,20 @@ jobs:
   update-nav:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          python-version: '3.11'
 
-      - name: Run NAV & AUM Update Script
+      - name: Run NAV Update Script
         run: python update_nav.py
 
-      - name: Commit and Push updated JSON
+      - name: Commit and push updated nav_data.json
         run: |
           git config --local user.email "github-actions[bot]@github.com"
           git config --local user.name "github-actions[bot]"
           git add nav_data.json
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-update daily NAV & AUM" && git push)
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto update AMFI NAV data" && git push)
