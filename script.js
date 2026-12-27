@@ -1,4 +1,3 @@
-// ==================== 0. UNIVERSAL ELEMENT HELPERS ====================
 function findEl(ids) {
   for (var i = 0; i < ids.length; i++) {
     var el = document.getElementById(ids[i]);
@@ -22,7 +21,6 @@ function switchSection(tabName) {
   });
 }
 
-// ==================== 1. CONFIGURATION & STATE ====================
 var WHATSAPP_NUMBER = "919608888804";
 var ARN_NUMBER = "ARN-12345";
 var CONTACT_EMAIL = "support@vijorawealth.com";
@@ -75,7 +73,18 @@ function getDropdownEl() {
   if (inp && inp.parentElement) {
     var div = document.createElement("div");
     div.id = "search-results";
-    div.style.cssText = "position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #cbd5e1;border-radius:10px;max-height:280px;overflow-y:auto;z-index:999;box-shadow:0 10px 25px rgba(0,0,0,0.12);display:none;";
+    div.style.position = "absolute";
+    div.style.top = "100%";
+    div.style.left = "0";
+    div.style.right = "0";
+    div.style.background = "#ffffff";
+    div.style.border = "1px solid #cbd5e1";
+    div.style.borderRadius = "10px";
+    div.style.maxHeight = "280px";
+    div.style.overflowY = "auto";
+    div.style.zIndex = "999";
+    div.style.boxShadow = "0 10px 25px rgba(0,0,0,0.12)";
+    div.style.display = "none";
     inp.parentElement.style.position = "relative";
     inp.parentElement.appendChild(div);
     return div;
@@ -93,7 +102,6 @@ function getHeadingByText(txt) {
   return null;
 }
 
-// ==================== 2. LOAD SCHEMES FROM GITHUB nav_data.json ====================
 async function initMutualFunds() {
   var statusEl = getStatusElement();
   if (statusEl) {
@@ -112,7 +120,7 @@ async function initMutualFunds() {
   }
 
   try {
-    var saved = localStorage.getItem("vw_master_schemes_v12");
+    var saved = localStorage.getItem("vw_master_schemes_v15");
     if (saved) {
       var parsed = JSON.parse(saved);
       if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
@@ -135,7 +143,7 @@ async function initMutualFunds() {
         statusEl.style.color = "#059669";
       }
       try {
-        localStorage.setItem("vw_master_schemes_v12", JSON.stringify({ time: Date.now(), data: res }));
+        localStorage.setItem("vw_master_schemes_v15", JSON.stringify({ time: Date.now(), data: res }));
       } catch (e) {}
       return;
     }
@@ -265,7 +273,6 @@ async function fetchFromAmfiLive(code) {
   }
 }
 
-// ==================== 3. SEARCH LOGIC ====================
 var searchTimeout = null;
 
 function bindSearchBox() {
@@ -296,7 +303,7 @@ function bindSearchBox() {
       return;
     }
 
-    dropdown.innerHTML = '<div class="search-item" style="padding:10px 14px;cursor:pointer;">🔍 Searching "' + query + '"...</div>';
+    dropdown.innerHTML = '<div style="padding:10px 14px;cursor:pointer;">🔍 Searching "' + query + '"...</div>';
     dropdown.style.display = "block";
 
     searchTimeout = setTimeout(async function() {
@@ -311,7 +318,7 @@ function bindSearchBox() {
         }
         renderSearchDropdown((apiMatches || []).slice(0, 60), dropdown);
       } catch (err) {
-        dropdown.innerHTML = '<div class="search-item" style="padding:10px 14px;">⚠ Server is slightly slow, please try again</div>';
+        dropdown.innerHTML = '<div style="padding:10px 14px;">⚠ Server is slightly slow, please try again</div>';
       }
     }, 250);
   });
@@ -320,11 +327,11 @@ function bindSearchBox() {
 function renderSearchDropdown(list, dropdown) {
   if (!dropdown) return;
   if (!list || list.length === 0) {
-    dropdown.innerHTML = '<div class="search-item" style="padding:10px 14px;color:#64748b;">No scheme found — please check the spelling</div>';
+    dropdown.innerHTML = '<div style="padding:10px 14px;color:#64748b;">No scheme found — please check the spelling</div>';
   } else {
     dropdown.innerHTML = list
       .map(function(m) {
-        return '<div class="search-item" style="padding:10px 14px;border-bottom:1px solid #f1f5f9;cursor:pointer;color:#0b192c;font-size:13px;" onclick="selectScheme(\'' + m.schemeCode + '\')">' + m.schemeName + '</div>';
+        return '<div style="padding:10px 14px;border-bottom:1px solid #f1f5f9;cursor:pointer;color:#0b192c;font-size:13px;" onclick="selectScheme(\'' + m.schemeCode + '\')">' + m.schemeName + '</div>';
       })
       .join("");
   }
@@ -351,7 +358,6 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
-// ==================== 4. LOAD SCHEME DETAILS ====================
 function setSchemeTitleText(text) {
   var el = findEl(["scheme-name", "schemeName", "schemeTitle", "fund-name"]) || getHeadingByText("Loading scheme");
   if (el) el.textContent = text;
@@ -546,7 +552,6 @@ function calculateMetrics() {
   setLump(["lump-5y", "lump5y"], r5y, true, 5);
 }
 
-// ==================== 5. BUILT-IN INTERACTIVE SVG GRAPH ====================
 document.querySelectorAll(".range-btn[data-range]").forEach(function(btn) {
   btn.addEventListener("click", function() {
     document.querySelectorAll(".range-btn[data-range]").forEach(function(b) {
@@ -686,7 +691,6 @@ function renderSvgGraph(range) {
   }
 }
 
-// ==================== 6. LOGO LOADER (logo.jpg) + JPG POSTER EXPORT ====================
 function loadBrandLogo() {
   return new Promise(function(resolve) {
     var img = new Image();
@@ -843,7 +847,6 @@ if (waShareBtn) {
   });
 }
 
-// ==================== 7. GITHUB nfos.json & ncds.json LOADER ====================
 var fallbackNFOs = [
   { amc: "HDFC Mutual Fund", name: "HDFC BSE Capital Markets ETF", category: "Sectoral / Capital Markets ETF", openDate: "24 Dec 2026", closeDate: "04 Jan 2027", allotmentDate: "11 Jan 2027", minInvest: "₹500", status: "● Live NFO" },
   { amc: "Motilal Oswal Mutual Fund", name: "Motilal Oswal Nifty Energy Index Fund", category: "Thematic Index Fund", openDate: "22 Dec 2026", closeDate: "31 Dec 2026", allotmentDate: "07 Jan 2027", minInvest: "₹500 (SIP/Lumpsum)", status: "● Live NFO" }
@@ -975,7 +978,6 @@ async function renderOpportunities() {
   }
 }
 
-// ==================== 8. SIP & LUMPSUM CALCULATOR ====================
 var calcMode = "sip";
 
 function setCalcMode(mode) {
@@ -1115,7 +1117,8 @@ async function exportCalcPoster(isShare) {
   ctx.fillRect(0, 448, 900, 72);
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 14px sans-serif";
-  ctx.fillText("Vijora Wealth (" + ARN_NUMBER + ")  |  📞 +91 96088 88804  |  ✉ " + CONTACT_EMAIL + "  |  🌐 vijorawealth.com", 40, 480);
+  var footerLine = "Vijora Wealth (" + ARN_NUMBER + ")  |  +91 96088 88804  |  " + CONTACT_EMAIL + "  |  vijorawealth.com";
+  ctx.fillText(footerLine, 40, 480);
   ctx.fillStyle = "#d4af37";
   ctx.font = "12px sans-serif";
   ctx.fillText("Note: Returns are illustrative based on assumed rate of return. Mutual Fund investments are subject to market risks.", 40, 502);
@@ -1123,9 +1126,15 @@ async function exportCalcPoster(isShare) {
   handlePosterExport(canvas, "Vijora_Wealth_Investment_Plan.jpg", "Vijora Wealth (" + ARN_NUMBER + ") — Your Wealth Projection Plan", !!isShare);
 }
 
-// ==================== 9. START EVERYTHING ====================
-document.addEventListener("DOMContentLoaded", async function() {
+async function bootApp() {
   bindSearchBox();
   renderOpportunities();
   updateCalculator();
-  await initMutual
+  await initMutualFunds();
+  loadSchemeDetails("151812");
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootApp);
+} else {
+  bootApp
