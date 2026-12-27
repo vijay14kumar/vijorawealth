@@ -46,15 +46,15 @@ function getStatusElement() {
   return null;
 }
 
-// ==================== 2. INITIALIZE SEARCH & LOCAL CACHE ====================
+// ==================== 2. LOAD DATA FROM GITHUB nav_data.json ====================
 async function initMutualFunds() {
   var statusEl = getStatusElement();
   if (statusEl) {
-    statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
+    statusEl.textContent = "⏳ Loading Mutual Fund Schemes from GitHub...";
     statusEl.style.color = "#d97706";
   }
 
-  // Step 1: Load local GitHub nav_data.json first
+  // Primary Source: GitHub nav_data.json
   await loadLocalBackupJson();
 
   if (allSchemes.length > 0) {
@@ -65,7 +65,7 @@ async function initMutualFunds() {
     return;
   }
 
-  // Step 2: Check browser localStorage cache
+  // Backup 2: Browser localStorage cache
   try {
     var saved = localStorage.getItem("vw_master_schemes_v5");
     if (saved) {
@@ -81,7 +81,7 @@ async function initMutualFunds() {
     }
   } catch (e) {}
 
-  // Step 3: Fetch master list from MFAPI
+  // Backup 3: MFAPI Master List
   for (var i = 1; i <= 2; i++) {
     try {
       var res = await fetchWithFallback(MF_HOST, 12000);
@@ -109,7 +109,7 @@ async function initMutualFunds() {
 
 async function loadLocalBackupJson() {
   try {
-    var res = await fetch("./nav_data.json?v=" + new Date().toISOString().slice(0, 10));
+    var res = await fetch("./nav_data.json?t=" + Date.now());
     if (!res.ok) return;
     var json = await res.json();
     if (!json) return;
@@ -142,7 +142,7 @@ async function loadLocalBackupJson() {
       });
     }
   } catch (e) {
-    console.warn("Local nav_data.json load error:", e);
+    console.warn("GitHub nav_data.json load error:", e);
   }
 }
 
@@ -159,7 +159,7 @@ function mergeSchemeLists(apiList) {
   }
 }
 
-// Direct fetch + CORS-safe proxy fallback
+// Fetch helper with CORS-safe proxy fallback
 async function fetchWithFallback(targetUrl, timeoutMs) {
   var urls = [
     targetUrl,
@@ -178,7 +178,7 @@ async function fetchWithFallback(targetUrl, timeoutMs) {
       if (data) return data;
     } catch (e) {}
   }
-  throw new Error("All endpoints failed for " + targetUrl);
+  throw new Error("Endpoints unreachable for " + targetUrl);
 }
 
 // ==================== 3. SEARCH LOGIC ====================
@@ -258,7 +258,7 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
-// ==================== 4. LOAD SCHEME DETAILS ====================
+// ==================== 4. LOAD SCHEME DETAILS (GITHUB nav_data.json + HISTORY) ====================
 function applyLocalSnapshotFallback(code) {
   var item = localNavMap[code];
   if (!item) return false;
@@ -275,14 +275,14 @@ function applyLocalSnapshotFallback(code) {
     setElText("latest-nav", "₹" + navVal.toFixed(4));
     setElText("nav-date", "As on " + navDate);
     setElText("week-52-range", "₹" + navVal.toFixed(2) + " / ₹" + navVal.toFixed(2));
-    setElText("inception-date", "Latest NAV Snapshot");
+    setElText("inception-date", "GitHub Daily NAV");
 
     var container = document.getElementById("svg-chart-box");
     if (container && (!currentNavHistory || currentNavHistory.length < 2)) {
       container.innerHTML =
         '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#475569;text-align:center;padding:16px;">' +
         '<div style="font-weight:700;color:#0b192c;margin-bottom:4px;">Latest AMFI NAV: ₹' + navVal.toFixed(4) + ' (' + navDate + ')</div>' +
-        '<div style="font-size:12px;">Loading full historical graph...</div>' +
+        '<div style="font-size:12px;">Fetching full historical chart & CAGR returns...</div>' +
         '</div>';
     }
     return true;
@@ -301,6 +301,7 @@ async function loadSchemeDetails(code) {
     return;
   }
 
+  // Step 1: Show GitHub nav_data.json latest NAV immediately
   var hasLocalSnapshot = applyLocalSnapshotFallback(code);
   if (!hasLocalSnapshot) {
     var matchedScheme = allSchemes.find(function(s) { return String(s.schemeCode) === code; });
@@ -308,12 +309,14 @@ async function loadSchemeDetails(code) {
     setElText("latest-nav", "Loading…");
   }
 
+  // Step 2: If GitHub nav_data.json already contains full history array, use it directly
   if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
     schemeCache[code] = localNavMap[code];
     applySchemeData(localNavMap[code], code);
     return;
   }
 
+  // Step 3: Fetch historical NAV series for graph & trailing returns
   try {
     var json = await fetchWithFallback(MF_HOST + "/" + code, 12000);
     if (json && Array.isArray(json.data) && json.data.length > 0) {
@@ -326,7 +329,7 @@ async function loadSchemeDetails(code) {
   }
 
   if (!hasLocalSnapshot) {
-    setElText("latest-nav", "Server Busy");
+    setElText("latest-nav", "Unavailable");
     setElText("nav-date", "Click fund again to retry");
   }
 }
@@ -580,13 +583,13 @@ function renderSvgGraph(range) {
   }
 }
 
-// ==================== 6. LOGO LOADER + JPG POSTER EXPORT & WHATSAPP SHARE ====================
+// ==================== 6. LOGO LOADER (logo.jpg) + JPG POSTER EXPORT ====================
 function loadBrandLogo() {
   return new Promise(function(resolve) {
     var img = new Image();
     img.onload = function() { resolve(img); };
     img.onerror = function() { resolve(null); };
-    img.src = "./logo.svg";
+    img.src = "./logo.jpg";
   });
 }
 
@@ -728,16 +731,10 @@ if (waShareBtn) {
   });
 }
 
-// ==================== 7. NFO & NCD DATA ====================
-var activeNFOs = [
+// ==================== 7. GITHUB nfos.json & ncds.json LOADER ====================
+var fallbackNFOs = [
   { amc: "HDFC Mutual Fund", name: "HDFC BSE Capital Markets ETF", category: "Sectoral / Capital Markets ETF", openDate: "24 Dec 2026", closeDate: "04 Jan 2027", allotmentDate: "11 Jan 2027", minInvest: "₹500", status: "● Live NFO" },
-  { amc: "Motilal Oswal Mutual Fund", name: "Motilal Oswal Nifty Energy Index Fund", category: "Thematic Index Fund", openDate: "22 Dec 2026", closeDate: "31 Dec 2026", allotmentDate: "07 Jan 2027", minInvest: "₹500 (SIP/Lumpsum)", status: "● Live NFO" },
-  { amc: "quant Mutual Fund", name: "quant Money Market Fund", category: "Debt - Money Market", openDate: "16 Dec 2026", closeDate: "30 Dec 2026", allotmentDate: "06 Jan 2027", minInvest: "₹5,000", status: "● Live NFO" },
-  { amc: "Bandhan Mutual Fund", name: "Bandhan Nifty India Defence Index Fund", category: "Sectoral / Defence", openDate: "14 Dec 2026", closeDate: "28 Dec 2026", allotmentDate: "04 Jan 2027", minInvest: "₹1,000", status: "● Live NFO" },
-  { amc: "Axis Mutual Fund", name: "Axis Nifty MidSmallcap 400 Index Fund", category: "Mid & Small Cap Index", openDate: "14 Dec 2026", closeDate: "28 Dec 2026", allotmentDate: "04 Jan 2027", minInvest: "₹100", status: "● Live NFO" },
-  { amc: "Edelweiss Mutual Fund", name: "Edelweiss BSE Midcap 150 Momentum 30 ETF", category: "Smart Beta / Momentum ETF", openDate: "14 Dec 2026", closeDate: "28 Dec 2026", allotmentDate: "04 Jan 2027", minInvest: "₹5,000", status: "● Live NFO" },
-  { amc: "Canara Robeco Mutual Fund", name: "Canara Robeco Innovation Fund", category: "Thematic Equity", openDate: "08 Jan 2027", closeDate: "22 Jan 2027", allotmentDate: "29 Jan 2027", minInvest: "₹5,000", status: "● Upcoming NFO" },
-  { amc: "Carnelian Mutual Fund", name: "Carnelian Flexi Cap Fund", category: "Equity - Flexi Cap", openDate: "15 Jan 2027", closeDate: "22 Jan 2027", allotmentDate: "29 Jan 2027", minInvest: "₹5,000", status: "● Upcoming NFO" }
+  { amc: "Motilal Oswal Mutual Fund", name: "Motilal Oswal Nifty Energy Index Fund", category: "Thematic Index Fund", openDate: "22 Dec 2026", closeDate: "31 Dec 2026", allotmentDate: "07 Jan 2027", minInvest: "₹500 (SIP/Lumpsum)", status: "● Live NFO" }
 ];
 
 var fallbackNCDs = [
@@ -745,19 +742,43 @@ var fallbackNCDs = [
   { issuer: "Shriram Finance Ltd", name: "Shriram Finance Ltd Secured NCD", rating: "ICRA AA/Stable", coupon: "10.15% p.a.", maturityDate: "36 / 60 Months", security: "Secured", payout: "Monthly / Cumulative", faceValue: "₹1,000", minInvest: "₹10,000", status: "● Active" }
 ];
 
-async function fetchManualNCDs() {
+async function fetchGitHubNFOs() {
+  try {
+    var res = await fetch("./nfos.json?t=" + Date.now());
+    if (!res.ok) return fallbackNFOs;
+    var json = await res.json();
+    var list = Array.isArray(json) ? json : (json.nfos || json.data || []);
+    if (list.length === 0) return fallbackNFOs;
+
+    return list.map(function(item) {
+      return {
+        amc: item.amc || item.fund_house || "Mutual Fund",
+        name: item.name || item.scheme_name || "New Fund Offer",
+        category: item.category || item.scheme_category || "Mutual Fund NFO",
+        openDate: item.openDate || item.open_date || "—",
+        closeDate: item.closeDate || item.close_date || "—",
+        allotmentDate: item.allotmentDate || item.allotment_date || "—",
+        minInvest: item.minInvest || item.min_investment || "₹500",
+        status: item.status || "● Live NFO"
+      };
+    });
+  } catch (e) {
+    return fallbackNFOs;
+  }
+}
+
+async function fetchGitHubNCDs() {
   try {
     var res = await fetch("./ncds.json?t=" + Date.now());
     if (!res.ok) return fallbackNCDs;
-
     var json = await res.json();
-    var customList = Array.isArray(json) ? json : (json.ncds || json.data || []);
-    if (customList.length === 0) return fallbackNCDs;
+    var list = Array.isArray(json) ? json : (json.ncds || json.data || []);
+    if (list.length === 0) return fallbackNCDs;
 
-    return customList.map(function(item) {
+    return list.map(function(item) {
       return {
         issuer: item.issuer || item.company || item.name || "Corporate Issuer",
-        name: item.issuer || item.company || item.name || "Secured NCD Issue",
+        name: item.name || item.issuer || item.company || "Secured NCD Issue",
         rating: item.rating || "Rated NCD",
         coupon: item.coupon || item.coupon_rate || item.yield || "—",
         maturityDate: item.maturity_date || item.maturityDate || "—",
@@ -778,16 +799,7 @@ async function renderOpportunities() {
   var ncdGrid = document.getElementById("ncd-grid");
 
   if (nfoGrid) {
-    var nfoSource = activeNFOs;
-    try {
-      var nfoRes = await fetch("./nfos.json?t=" + Date.now());
-      if (nfoRes.ok) {
-        var nfoJson = await nfoRes.json();
-        var fetchedList = Array.isArray(nfoJson) ? nfoJson : (nfoJson.nfos || []);
-        if (fetchedList.length > 0) nfoSource = fetchedList;
-      }
-    } catch (e) {}
-
+    var nfoSource = await fetchGitHubNFOs();
     var today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -828,7 +840,7 @@ async function renderOpportunities() {
   }
 
   if (ncdGrid) {
-    displayedNCDList = await fetchManualNCDs();
+    displayedNCDList = await fetchGitHubNCDs();
     ncdGrid.innerHTML = displayedNCDList.map(function(ncd) {
       var msg = encodeURIComponent(
         "Hello Vijora Wealth, I would like details on investing in the *" + ncd.name + "* NCD (Coupon: " + ncd.coupon + ", Maturity: " + ncd.maturityDate + ", Min. Investment: " + ncd.minInvest + ")."
@@ -1043,7 +1055,7 @@ function safeExportCanvas(canvas, filename, captionText, isShare) {
 }
 
 async function downloadAllNfoPoster(isShare) {
-  var list = (typeof displayedNFOList !== "undefined" && displayedNFOList.length > 0) ? displayedNFOList : activeNFOs;
+  var list = (typeof displayedNFOList !== "undefined" && displayedNFOList.length > 0) ? displayedNFOList : fallbackNFOs;
   var canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 340 + list.length * 120;
@@ -1109,4 +1121,17 @@ async function downloadAllNcdPoster(isShare) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#0b192c";
   ctx.fillRect(0, 0, canvas.width, 175);
-  
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, 175, canvas.width, 6);
+
+  var logoImg = await loadBrandLogo();
+  drawLogoOnCanvas(ctx, logoImg, 48, 32, 86);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 34px sans-serif";
+  ctx.fillText("VIJORA WEALTH", 152, 72);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText("HIGH-YIELD CORPORATE NCDs  |  " + ARN_NUMBER, 152, 106);
+
+  list.forEach(function(
