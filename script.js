@@ -910,5 +910,177 @@ async function downloadAllNfoPoster(isShare) {
 
 loadLatestNFOs();
 
+// ==================== HIGH-YIELD NCD SECTION + JPG POSTER ====================
+var displayedNCDList = [];
+
+var fallbackNCDList = [
+  {
+    issuer: "Muthoot Finance Ltd",
+    name: "Muthoot Finance Ltd Secured NCD",
+    rating: "CRISIL AA+/Stable",
+    coupon: "9.75% p.a.",
+    maturityDate: "36 / 60 Months",
+    security: "Secured",
+    payout: "Monthly / Annual",
+    faceValue: "₹1,000",
+    minInvest: "₹10,000",
+    status: "● Active"
+  },
+  {
+    issuer: "Shriram Finance Ltd",
+    name: "Shriram Finance Ltd Secured NCD",
+    rating: "ICRA AA/Stable",
+    coupon: "10.15% p.a.",
+    maturityDate: "36 / 60 Months",
+    security: "Secured",
+    payout: "Monthly / Cumulative",
+    faceValue: "₹1,000",
+    minInvest: "₹10,000",
+    status: "● Active"
+  }
+];
+
+async function loadHighYieldNCDs() {
+  var ncdGrid = findEl(["ncd-grid", "ncdGrid", "ncd-list", "ncdContainer"]);
+  if (!ncdGrid) return;
+
+  var rawList = fallbackNCDList;
+  try {
+    var res = await fetch("./ncds.json?t=" + Date.now());
+    if (res.ok) {
+      var json = await res.json();
+      var arr = Array.isArray(json) ? json : (json.ncds || json.data || []);
+      if (arr.length > 0) rawList = arr;
+    }
+  } catch (e) {}
+
+  displayedNCDList = rawList.map(function(item) {
+    var st = item.status || "● Active";
+    if (st.indexOf("●") !== 0) st = "● " + st;
+    return {
+      issuer: item.issuer || item.company || item.name || "Corporate Issuer",
+      name: item.name || item.issuer || item.company || "Secured NCD Issue",
+      rating: item.rating || "Rated NCD",
+      coupon: item.coupon || item.coupon_rate || item.yield || "—",
+      maturityDate: item.maturityDate || item.maturity_date || "—",
+      security: item.security || item.type || "Secured",
+      payout: item.payout || "Monthly / Annual",
+      faceValue: item.faceValue || item.face_value || "₹1,000",
+      minInvest: item.minInvest || item.min_investment || "₹10,000",
+      status: st
+    };
+  });
+
+  if (displayedNCDList.length === 0) {
+    ncdGrid.innerHTML = '<div style="padding:20px;text-align:center;color:#64748b;">No active NCD issues at the moment. Check back soon!</div>';
+    return;
+  }
+
+  ncdGrid.innerHTML = displayedNCDList.map(function(ncd) {
+    var msg = encodeURIComponent(
+      "Hello Vijora Wealth, I would like details on investing in the *" + ncd.name + "* NCD (Coupon: " + ncd.coupon + ", Maturity: " + ncd.maturityDate + ", Min. Investment: " + ncd.minInvest + ")."
+    );
+    return (
+      '<div class="opp-card"><div>' +
+      '<div class="opp-top"><span class="opp-tag">Rating: ' + ncd.rating + '</span><span class="opp-status">' + ncd.status + '</span></div>' +
+      '<h3 class="opp-title">' + ncd.name + '</h3>' +
+      '<div class="opp-metrics">' +
+      '<div class="metric-item"><span>Coupon Rate</span><strong style="color:#059669;">' + ncd.coupon + '</strong></div>' +
+      '<div class="metric-item"><span>Maturity Date</span><strong>' + ncd.maturityDate + '</strong></div>' +
+      '<div class="metric-item"><span>Security</span><strong>' + ncd.security + '</strong></div>' +
+      '<div class="metric-item"><span>Payout</span><strong>' + ncd.payout + '</strong></div>' +
+      '<div class="metric-item"><span>Face Value</span><strong>' + ncd.faceValue + '</strong></div>' +
+      '<div class="metric-item"><span>Min. Investment</span><strong>' + ncd.minInvest + '</strong></div>' +
+      '</div></div>' +
+      '<a href="' + WA_HOST + SL + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Request NCD Form on WhatsApp</a></div>'
+    );
+  }).join("");
+}
+
+async function downloadAllNcdPoster(isShare) {
+  var list = displayedNCDList.length > 0 ? displayedNCDList : fallbackNCDList;
+  var c = document.createElement("canvas");
+  c.width = 1080;
+  c.height = 340 + list.length * 125;
+  var ctx = c.getContext("2d");
+
+  ctx.fillStyle = "#f4f7fb";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, 0, c.width, 175);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, 175, c.width, 6);
+
+  var logo = await getBrandLogo();
+  if (logo) ctx.drawImage(logo, 48, 32, 86, 86);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 34px sans-serif";
+  ctx.fillText("VIJORA WEALTH", 152, 72);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText("HIGH-YIELD CORPORATE NCDs  |  " + ARN_NUMBER, 152, 106);
+
+  list.forEach(function(ncd, i) {
+    var y = 200 + i * 125;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(48, y, 984, 108);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeRect(48, y, 984, 108);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(48, y, 7, 108);
+
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(ncd.name, 72, y + 36);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "15px sans-serif";
+    ctx.fillText("Rating: " + ncd.rating + " | " + ncd.security + " | Payout: " + ncd.payout, 72, y + 62);
+    ctx.fillStyle = "#059669";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("Coupon: " + ncd.coupon + " | Maturity: " + ncd.maturityDate + " | Min: " + ncd.minInvest, 72, y + 88);
+  });
+
+  var fy = c.height - 115;
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, fy, c.width, 115);
+  ctx.fillStyle = "#f7e488";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText("Apply for NCDs with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | vijorawealth.com", 48, fy + 48);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "13px sans-serif";
+  ctx.fillText("Corporate NCD investments are subject to credit and market risks. Read offer documents carefully.", 48, fy + 82);
+
+  var fileName = "Vijora_Wealth_High_Yield_NCDs.jpg";
+  var dataUrl = c.toDataURL("image/jpeg", 0.95);
+  if (!isShare) {
+    var a = document.createElement("a");
+    a.download = fileName;
+    a.href = dataUrl;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    return;
+  }
+
+  var msg = "VIJORA WEALTH (" + ARN_NUMBER + ") - High-Yield Secured Corporate NCDs";
+  c.toBlob(async function(blob) {
+    if (blob && navigator.canShare) {
+      var f = new File([blob], fileName, { type: "image/jpeg" });
+      if (navigator.canShare({ files: [f] })) {
+        try { await navigator.share({ files: [f], title: "Vijora Wealth NCDs", text: msg }); return; } catch (e) {}
+      }
+    }
+    var a = document.createElement("a");
+    a.download = fileName;
+    a.href = dataUrl;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.open(WA_HOST + SL + "?text=" + encodeURIComponent(msg), "_blank");
+  }, "image/jpeg", 0.95);
+}
+
+loadHighYieldNCDs();
 
 // PART 2 END
