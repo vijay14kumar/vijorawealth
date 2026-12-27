@@ -46,11 +46,11 @@ function getStatusElement() {
   return null;
 }
 
-// ==================== 2. LOAD DATA FROM GITHUB nav_data.json ====================
+// ==================== 2. LOAD SCHEMES FROM GITHUB nav_data.json ====================
 async function initMutualFunds() {
   var statusEl = getStatusElement();
   if (statusEl) {
-    statusEl.textContent = "⏳ Loading Mutual Fund Schemes from GitHub...";
+    statusEl.textContent = "⏳ Loading Mutual Fund Schemes...";
     statusEl.style.color = "#d97706";
   }
 
@@ -65,9 +65,9 @@ async function initMutualFunds() {
     return;
   }
 
-  // Backup 2: Browser localStorage cache
+  // Backup 2: Browser localStorage
   try {
-    var saved = localStorage.getItem("vw_master_schemes_v5");
+    var saved = localStorage.getItem("vw_master_schemes_v6");
     if (saved) {
       var parsed = JSON.parse(saved);
       if (Date.now() - parsed.time < 12 * 3600 * 1000 && parsed.data.length > 5000) {
@@ -82,24 +82,20 @@ async function initMutualFunds() {
   } catch (e) {}
 
   // Backup 3: MFAPI Master List
-  for (var i = 1; i <= 2; i++) {
-    try {
-      var res = await fetchWithFallback(MF_HOST, 12000);
-      if (Array.isArray(res) && res.length > 5000) {
-        mergeSchemeLists(res);
-        if (statusEl) {
-          statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
-          statusEl.style.color = "#059669";
-        }
-        try {
-          localStorage.setItem("vw_master_schemes_v5", JSON.stringify({ time: Date.now(), data: res }));
-        } catch (e) {}
-        return;
+  try {
+    var res = await fetchWithFallback(MF_HOST, 15000);
+    if (Array.isArray(res) && res.length > 5000) {
+      mergeSchemeLists(res);
+      if (statusEl) {
+        statusEl.textContent = "✓ Live Search Ready! (" + allSchemes.length.toLocaleString() + " Schemes) Type the fund name.";
+        statusEl.style.color = "#059669";
       }
-    } catch (e) {
-      await new Promise(function(r) { setTimeout(r, 800); });
+      try {
+        localStorage.setItem("vw_master_schemes_v6", JSON.stringify({ time: Date.now(), data: res }));
+      } catch (e) {}
+      return;
     }
-  }
+  } catch (e) {}
 
   if (statusEl) {
     statusEl.textContent = "✓ Live Search Ready! Type the fund name.";
@@ -159,19 +155,19 @@ function mergeSchemeLists(apiList) {
   }
 }
 
-// Fetch helper with CORS-safe proxy fallback
+// Fetch helper with working CORS-safe proxy fallbacks
 async function fetchWithFallback(targetUrl, timeoutMs) {
-  var urls = [
+  var endpoints = [
     targetUrl,
     "https://allorigins.win" + encodeURIComponent(targetUrl),
     "https://corsproxy.io?" + encodeURIComponent(targetUrl)
   ];
 
-  for (var i = 0; i < urls.length; i++) {
+  for (var i = 0; i < endpoints.length; i++) {
     try {
       var controller = new AbortController();
-      var timer = setTimeout(function() { controller.abort(); }, timeoutMs || 10000);
-      var res = await fetch(urls[i], { signal: controller.signal });
+      var timer = setTimeout(function() { controller.abort(); }, timeoutMs || 15000);
+      var res = await fetch(endpoints[i], { signal: controller.signal });
       clearTimeout(timer);
       if (!res.ok) continue;
       var data = await res.json();
@@ -214,9 +210,9 @@ if (searchInput && dropdown) {
 
     searchTimeout = setTimeout(async function() {
       try {
-        var apiMatches = await fetchWithFallback(MF_HOST + "/search?q=" + encodeURIComponent(query), 8000);
+        var apiMatches = await fetchWithFallback(MF_HOST + "/search?q=" + encodeURIComponent(query), 10000);
         if ((!apiMatches || apiMatches.length === 0) && words.length > 1) {
-          var broad = await fetchWithFallback(MF_HOST + "/search?q=" + encodeURIComponent(words[0]), 8000);
+          var broad = await fetchWithFallback(MF_HOST + "/search?q=" + encodeURIComponent(words[0]), 10000);
           apiMatches = broad.filter(function(s) {
             var lower = s.schemeName.toLowerCase();
             return words.every(function(w) { return lower.indexOf(w) !== -1; });
@@ -258,7 +254,7 @@ function selectQuickFund(code) {
   loadSchemeDetails(code);
 }
 
-// ==================== 4. LOAD SCHEME DETAILS (GITHUB nav_data.json + HISTORY) ====================
+// ==================== 4. LOAD SCHEME DETAILS ====================
 function applyLocalSnapshotFallback(code) {
   var item = localNavMap[code];
   if (!item) return false;
@@ -282,7 +278,7 @@ function applyLocalSnapshotFallback(code) {
       container.innerHTML =
         '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#475569;text-align:center;padding:16px;">' +
         '<div style="font-weight:700;color:#0b192c;margin-bottom:4px;">Latest AMFI NAV: ₹' + navVal.toFixed(4) + ' (' + navDate + ')</div>' +
-        '<div style="font-size:12px;">Fetching full historical chart & CAGR returns...</div>' +
+        '<div style="font-size:12px;">Loading historical NAV chart & CAGR returns...</div>' +
         '</div>';
     }
     return true;
@@ -301,7 +297,7 @@ async function loadSchemeDetails(code) {
     return;
   }
 
-  // Step 1: Show GitHub nav_data.json latest NAV immediately
+  // Step 1: Instantly display GitHub nav_data.json latest NAV
   var hasLocalSnapshot = applyLocalSnapshotFallback(code);
   if (!hasLocalSnapshot) {
     var matchedScheme = allSchemes.find(function(s) { return String(s.schemeCode) === code; });
@@ -309,16 +305,16 @@ async function loadSchemeDetails(code) {
     setElText("latest-nav", "Loading…");
   }
 
-  // Step 2: If GitHub nav_data.json already contains full history array, use it directly
+  // Step 2: Use full history if stored inside nav_data.json
   if (localNavMap[code] && Array.isArray(localNavMap[code].data) && localNavMap[code].data.length > 5) {
     schemeCache[code] = localNavMap[code];
     applySchemeData(localNavMap[code], code);
     return;
   }
 
-  // Step 3: Fetch historical NAV series for graph & trailing returns
+  // Step 3: Fetch full history & live NAV from MFAPI (direct + proxy fallback)
   try {
-    var json = await fetchWithFallback(MF_HOST + "/" + code, 12000);
+    var json = await fetchWithFallback(MF_HOST + "/" + code, 15000);
     if (json && Array.isArray(json.data) && json.data.length > 0) {
       schemeCache[code] = json;
       applySchemeData(json, code);
@@ -329,7 +325,7 @@ async function loadSchemeDetails(code) {
   }
 
   if (!hasLocalSnapshot) {
-    setElText("latest-nav", "Unavailable");
+    setElText("latest-nav", "Server Busy");
     setElText("nav-date", "Click fund again to retry");
   }
 }
@@ -1134,4 +1130,9 @@ async function downloadAllNcdPoster(isShare) {
   ctx.font = "bold 15px sans-serif";
   ctx.fillText("HIGH-YIELD CORPORATE NCDs  |  " + ARN_NUMBER, 152, 106);
 
-  list.forEach(function(
+  list.forEach(function(ncd, i) {
+    var y = 200 + i * 120;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(48, y, 984, 104);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx
