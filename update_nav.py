@@ -1,16 +1,18 @@
 import concurrent.futures
 import json
 import os
+import ssl
 import urllib.request
 
 AMFI_ENDPOINTS = [
-    "https://amfiindia.com",
-    "https://amfiindia.com"
+    "https://" + "amfiindia.com",
+    "https://" + "amfiindia.com"
 ]
-MFAPI_LIST_URL = "https://mfapi.in"
-MFAPI_LATEST_URL = "https://mfapi.in{code}/latest"
+MFAPI_LIST_URL = "https://" + "api.mfapi.in/mf"
+MFAPI_LATEST_TEMPLATE = "https://" + "api.mfapi.in/mf/{code}/latest"
 
 OUTPUT_FILE = "nav_data.json"
+SSL_CTX = ssl._create_unverified_context()
 
 
 def fetch_url_text(url, timeout=45):
@@ -19,14 +21,14 @@ def fetch_url_text(url, timeout=45):
         "Accept": "text/plain,application/json,*/*"
     }
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as resp:
         return resp.read().decode("utf-8", errors="ignore")
 
 
 def try_amfi_direct():
     for url in AMFI_ENDPOINTS:
         try:
-            print(f"Trying AMFI: {url}")
+            print("Trying AMFI:", url)
             raw = fetch_url_text(url, timeout=45)
             if len(raw) > 50000 and ";" in raw:
                 schemes = []
@@ -63,20 +65,19 @@ def try_amfi_direct():
                         ):
                             current_amc = line
                 if len(schemes) >= 5000:
-                    print(f"AMFI Success: {len(schemes)} active schemes parsed.")
+                    print("AMFI Success:", len(schemes), "active schemes parsed.")
                     return schemes
         except Exception as e:
-            print(f"AMFI endpoint failed ({url}): {e}")
+            print("AMFI endpoint failed:", url, e)
     return []
 
 
 def try_mfapi_fallback():
-    print("Switching to MFAPI backup source...")
+    print("Switching to MFAPI backup source:", MFAPI_LIST_URL)
     raw_list = fetch_url_text(MFAPI_LIST_URL, timeout=45)
     master = json.loads(raw_list)
-    print(f"Fetched {len(master)} schemes from MFAPI master list.")
+    print("Fetched", len(master), "schemes from MFAPI master list.")
 
-    # Existing nav_data.json से पुराने NAV लोड करें ताकि प्रोसेस तेज़ रहे
     existing_map = {}
     if os.path.exists(OUTPUT_FILE):
         try:
@@ -90,18 +91,16 @@ def try_mfapi_fallback():
         except Exception:
             pass
 
-    # प्रमुख और पॉपुलर स्कीम्स के लिए ताज़ा NAV एक साथ (parallel) लाएं
     popular_codes = {
         "151812", "152521", "118989", "120503", "122639", "125497",
         "119551", "120716", "145552", "147622", "152712", "148918"
     }
-    # आखिरी 1500 नई स्कीम्स भी शामिल करें
     for item in master[-1500:]:
         popular_codes.add(str(item.get("schemeCode", "")))
 
     def fetch_single_latest(code):
         try:
-            txt = fetch_url_text(MFAPI_LATEST_URL.format(code=code), timeout=12)
+            txt = fetch_url_text(MFAPI_LATEST_TEMPLATE.format(code=code), timeout=12)
             obj = json.loads(txt)
             data = obj.get("data", [])
             meta = obj.get("meta", {})
@@ -117,7 +116,7 @@ def try_mfapi_fallback():
         return code, None
 
     fresh_navs = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=25) as executor:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=20) as executor:
         futures = [executor.submit(fetch_single_latest, c) for c in popular_codes if c]
         for fut in concurrent.futures.as_completed(futures):
             code, info = fut.result()
@@ -165,7 +164,7 @@ def main():
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump(schemes, f, ensure_ascii=False, separators=(",", ":"))
 
-    print(f"Successfully updated {OUTPUT_FILE} with {len(schemes)} schemes ({os.path.getsize(OUTPUT_FILE)} bytes).")
+    print("Successfully updated", OUTPUT_FILE, "with", len(schemes), "schemes.")
 
 
 if __name__ == "__main__":
