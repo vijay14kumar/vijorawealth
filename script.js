@@ -201,9 +201,11 @@ async function fetchFromAmfiLive(code) {
         if (line.indexOf(";") !== -1) {
           var parts = line.split(";");
           if (parts.length >= 6 && /^\d+$/.test(parts[0].trim())) {
-            var navVal = parseFloat(parts[4].trim());
+            var navIdx = parts.length >= 8 ? 6 : 4;
+            var dateIdx = parts.length >= 8 ? 7 : 5;
+            var navVal = parseFloat(parts[navIdx].trim());
             if (!isNaN(navVal) && navVal > 0) {
-              amfiLiveMap[parts[0].trim()] = { name: parts[3].trim(), nav: navVal, date: parts[5].trim(), amc: currentAmc };
+              amfiLiveMap[parts[0].trim()] = { name: parts[3].trim(), nav: navVal, date: parts[dateIdx].trim(), amc: currentAmc };
             }
           }
         } else if (line.indexOf("Open Ended") !== 0 && line.indexOf("Close Ended") !== 0 && line.indexOf("Interval Fund") !== 0 && line.indexOf("Scheme Code") === -1) {
@@ -281,10 +283,6 @@ function selectQuickFund(code) { loadSchemeDetails(code); }
 
 // ***********************PART 1 END***********************************************************************
 
-
-
-
-
 function setSchemeTitleText(text) {
   var el = findEl(["scheme-name", "schemeName", "schemeTitle", "fund-name"]) || getHeadingByText("Loading scheme");
   if (el) el.textContent = text;
@@ -310,7 +308,7 @@ async function loadSchemeDetails(code) {
 
   setSchemeTitleText(initialName);
   setSchemeMetaText("Mutual Fund · AMFI Verified · Code: " + code);
-  setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], !isNaN(localNavVal) && localNavVal > 0 ? "₹" + localNavVal.toFixed(4) : "Loading…");
+  setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], !isNaN(localNavVal) && localNavVal > 0 ? "₹" + localNavVal.toFixed(2) : "Loading…");
   setAnyText(["nav-date", "navDate", "as-of-date"], initialDate);
 
   ["top-1y-return", "return-max", "ret-1m", "ret-3m", "ret-6m", "ret-1y", "ret-3y", "ret-5y", "lump-1y", "lump-3y", "lump-5y", "week-52-range", "inception-date"].forEach(function(id) {
@@ -328,7 +326,7 @@ async function loadSchemeDetails(code) {
       if (meta.scheme_name) setSchemeTitleText(meta.scheme_name);
       setSchemeMetaText((meta.scheme_category || "Mutual Fund") + " · " + (meta.fund_house || "AMFI Verified") + " · Code: " + code);
       if (!isNaN(navNum)) {
-        setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + navNum.toFixed(4));
+        setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + navNum.toFixed(2));
         setAnyText(["nav-date", "navDate", "as-of-date"], "As on " + latestEntry.date);
       }
     }
@@ -347,7 +345,7 @@ async function loadSchemeDetails(code) {
   if (amfiEntry && !schemeCache[code]) {
     setSchemeTitleText(amfiEntry.name || initialName);
     setSchemeMetaText("Mutual Fund · " + amfiEntry.amc + " · Code: " + code);
-    setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + amfiEntry.nav.toFixed(4));
+    setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + amfiEntry.nav.toFixed(2));
     setAnyText(["nav-date", "navDate", "as-of-date"], "As on " + amfiEntry.date + " (AMFI Live)");
     if (chartBox) chartBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-weight:600;">✓ Live AMFI NAV Loaded</div>';
   }
@@ -394,7 +392,7 @@ function calculateMetrics() {
   var latest = currentNavHistory[currentNavHistory.length - 1];
   var first = currentNavHistory[0];
 
-  setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + latest.nav.toFixed(4));
+  setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + latest.nav.toFixed(2));
   setAnyText(["nav-date", "navDate", "as-of-date"], "As on " + latest.dateStr);
   setAnyText(["inception-date", "inceptionDate"], "Since " + first.dateStr);
 
@@ -539,7 +537,7 @@ function renderSvgGraph(range) {
 
     var pctPos = (pt.x / W) * 100;
     tipEl.style.left = Math.max(18, Math.min(82, pctPos)) + "%";
-    tipEl.innerHTML = pt.dateStr + " &nbsp;•&nbsp; <span style='color:#f7e488;'>NAV: ₹" + pt.nav.toFixed(4) + "</span>";
+    tipEl.innerHTML = pt.dateStr + " &nbsp;•&nbsp; <span style='color:#f7e488;'>NAV: ₹" + pt.nav.toFixed(2) + "</span>";
     tipEl.style.display = "block";
   }
 
@@ -730,45 +728,23 @@ document.addEventListener("click", function(e) {
   }
 });
 
-// ==================== LATEST NFO SECTION + JPG POSTER ====================
+// ==================== LATEST NFO SECTION (STRICTLY FROM nfos.json) ====================
 var displayedNFOList = [];
-
-var fallbackNFOList = [
-  {
-    amc: "HDFC Mutual Fund",
-    name: "HDFC BSE Capital Markets ETF",
-    category: "Sectoral / Capital Markets ETF",
-    openDate: "24 Dec 2026",
-    closeDate: "04 Jan 2027",
-    allotmentDate: "11 Jan 2027",
-    minInvest: "₹500",
-    status: "● Live NFO"
-  },
-  {
-    amc: "Motilal Oswal Mutual Fund",
-    name: "Motilal Oswal Nifty Energy Index Fund",
-    category: "Thematic Index Fund",
-    openDate: "22 Dec 2026",
-    closeDate: "31 Dec 2026",
-    allotmentDate: "07 Jan 2027",
-    minInvest: "₹500 (SIP/Lumpsum)",
-    status: "● Live NFO"
-  }
-];
 
 async function loadLatestNFOs() {
   var nfoGrid = findEl(["nfo-grid", "nfoGrid", "nfo-list", "nfoContainer"]);
   if (!nfoGrid) return;
 
-  var rawList = fallbackNFOList;
+  var rawList = [];
   try {
     var res = await fetch("./nfos.json?t=" + Date.now());
     if (res.ok) {
       var json = await res.json();
-      var arr = Array.isArray(json) ? json : (json.nfos || json.data || []);
-      if (arr.length > 0) rawList = arr;
+      rawList = Array.isArray(json) ? json : (json.nfos || json.data || []);
     }
-  } catch (e) {}
+  } catch (e) {
+    rawList = [];
+  }
 
   var today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -802,7 +778,7 @@ async function loadLatestNFOs() {
   }).filter(function(n) { return n.dynamicStatus !== "CLOSED"; });
 
   if (displayedNFOList.length === 0) {
-    nfoGrid.innerHTML = '<div style="padding:20px;text-align:center;color:#64748b;">No active NFOs at the moment. Check back soon!</div>';
+    nfoGrid.innerHTML = '<div style="padding:20px;text-align:center;color:#64748b;">No active NFOs available in nfos.json right now.</div>';
     return;
   }
 
@@ -825,7 +801,12 @@ async function loadLatestNFOs() {
 }
 
 async function downloadAllNfoPoster(isShare) {
-  var list = displayedNFOList.length > 0 ? displayedNFOList : fallbackNFOList;
+  var list = displayedNFOList;
+  if (!list || list.length === 0) {
+    alert("No active NFOs available to download.");
+    return;
+  }
+
   var c = document.createElement("canvas");
   c.width = 1080;
   c.height = 340 + list.length * 125;
@@ -910,49 +891,23 @@ async function downloadAllNfoPoster(isShare) {
 
 loadLatestNFOs();
 
-// ==================== HIGH-YIELD NCD SECTION + JPG POSTER ====================
+// ==================== HIGH-YIELD NCD SECTION (STRICTLY FROM ncds.json) ====================
 var displayedNCDList = [];
-
-var fallbackNCDList = [
-  {
-    issuer: "Muthoot Finance Ltd",
-    name: "Muthoot Finance Ltd Secured NCD",
-    rating: "CRISIL AA+/Stable",
-    coupon: "9.75% p.a.",
-    maturityDate: "36 / 60 Months",
-    security: "Secured",
-    payout: "Monthly / Annual",
-    faceValue: "₹1,000",
-    minInvest: "₹10,000",
-    status: "● Active"
-  },
-  {
-    issuer: "Shriram Finance Ltd",
-    name: "Shriram Finance Ltd Secured NCD",
-    rating: "ICRA AA/Stable",
-    coupon: "10.15% p.a.",
-    maturityDate: "36 / 60 Months",
-    security: "Secured",
-    payout: "Monthly / Cumulative",
-    faceValue: "₹1,000",
-    minInvest: "₹10,000",
-    status: "● Active"
-  }
-];
 
 async function loadHighYieldNCDs() {
   var ncdGrid = findEl(["ncd-grid", "ncdGrid", "ncd-list", "ncdContainer"]);
   if (!ncdGrid) return;
 
-  var rawList = fallbackNCDList;
+  var rawList = [];
   try {
     var res = await fetch("./ncds.json?t=" + Date.now());
     if (res.ok) {
       var json = await res.json();
-      var arr = Array.isArray(json) ? json : (json.ncds || json.data || []);
-      if (arr.length > 0) rawList = arr;
+      rawList = Array.isArray(json) ? json : (json.ncds || json.data || []);
     }
-  } catch (e) {}
+  } catch (e) {
+    rawList = [];
+  }
 
   displayedNCDList = rawList.map(function(item) {
     var st = item.status || "● Active";
@@ -972,7 +927,7 @@ async function loadHighYieldNCDs() {
   });
 
   if (displayedNCDList.length === 0) {
-    ncdGrid.innerHTML = '<div style="padding:20px;text-align:center;color:#64748b;">No active NCD issues at the moment. Check back soon!</div>';
+    ncdGrid.innerHTML = '<div style="padding:20px;text-align:center;color:#64748b;">No active NCD issues available in ncds.json right now.</div>';
     return;
   }
 
@@ -998,7 +953,12 @@ async function loadHighYieldNCDs() {
 }
 
 async function downloadAllNcdPoster(isShare) {
-  var list = displayedNCDList.length > 0 ? displayedNCDList : fallbackNCDList;
+  var list = displayedNCDList;
+  if (!list || list.length === 0) {
+    alert("No active NCDs available to download.");
+    return;
+  }
+
   var c = document.createElement("canvas");
   c.width = 1080;
   c.height = 340 + list.length * 125;
