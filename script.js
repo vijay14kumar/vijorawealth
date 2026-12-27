@@ -28,15 +28,33 @@ function setElText(id, text) {
   if (el) el.textContent = text;
 }
 
+function getStatusElement() {
+  var byId = document.getElementById("search-status");
+  if (byId) return byId;
+  var allEls = document.querySelectorAll("p, div, span");
+  for (var i = 0; i < allEls.length; i++) {
+    var el = allEls[i];
+    if (
+      el.children.length === 0 &&
+      (el.textContent.indexOf("Instant Search Ready") !== -1 ||
+        el.textContent.indexOf("Live Search Ready") !== -1 ||
+        el.textContent.indexOf("Loading All India") !== -1)
+    ) {
+      return el;
+    }
+  }
+  return null;
+}
+
 // ==================== 2. INITIALIZE SEARCH & LOCAL CACHE ====================
 async function initMutualFunds() {
-  var statusEl = document.getElementById("search-status");
+  var statusEl = getStatusElement();
   if (statusEl) {
     statusEl.textContent = "⏳ Loading All India Mutual Fund Schemes...";
     statusEl.style.color = "#d97706";
   }
 
-  // Step 1: Always load local GitHub nav_data.json first
+  // Step 1: Load local GitHub nav_data.json first
   await loadLocalBackupJson();
 
   if (allSchemes.length > 0) {
@@ -141,7 +159,7 @@ function mergeSchemeLists(apiList) {
   }
 }
 
-// Helper: Tries direct fetch first, then CORS-safe proxy if blocked/slow
+// Direct fetch + CORS-safe proxy fallback
 async function fetchWithFallback(targetUrl, timeoutMs) {
   var urls = [
     targetUrl,
@@ -158,9 +176,7 @@ async function fetchWithFallback(targetUrl, timeoutMs) {
       if (!res.ok) continue;
       var data = await res.json();
       if (data) return data;
-    } catch (e) {
-      // Try next endpoint
-    }
+    } catch (e) {}
   }
   throw new Error("All endpoints failed for " + targetUrl);
 }
@@ -266,7 +282,7 @@ function applyLocalSnapshotFallback(code) {
       container.innerHTML =
         '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#475569;text-align:center;padding:16px;">' +
         '<div style="font-weight:700;color:#0b192c;margin-bottom:4px;">Latest AMFI NAV: ₹' + navVal.toFixed(4) + ' (' + navDate + ')</div>' +
-        '<div style="font-size:12px;">Historical graph server is busy right now. Click fund button again to retry full history.</div>' +
+        '<div style="font-size:12px;">Loading full historical graph...</div>' +
         '</div>';
     }
     return true;
@@ -285,7 +301,6 @@ async function loadSchemeDetails(code) {
     return;
   }
 
-  // Immediately show cached name + latest NAV from nav_data.json so user never sees "Loading..." stuck
   var hasLocalSnapshot = applyLocalSnapshotFallback(code);
   if (!hasLocalSnapshot) {
     var matchedScheme = allSchemes.find(function(s) { return String(s.schemeCode) === code; });
@@ -299,7 +314,6 @@ async function loadSchemeDetails(code) {
     return;
   }
 
-  // Fetch full historical NAVs using direct + proxy fallback
   try {
     var json = await fetchWithFallback(MF_HOST + "/" + code, 12000);
     if (json && Array.isArray(json.data) && json.data.length > 0) {
@@ -311,7 +325,6 @@ async function loadSchemeDetails(code) {
     console.warn("History fetch failed for code " + code, e);
   }
 
-  // If full history failed and no local snapshot existed
   if (!hasLocalSnapshot) {
     setElText("latest-nav", "Server Busy");
     setElText("nav-date", "Click fund again to retry");
@@ -979,7 +992,7 @@ async function exportCalcPoster(isShare) {
   handlePosterExport(canvas, "Vijora_Wealth_Investment_Plan.jpg", "Vijora Wealth (" + ARN_NUMBER + ") — Your Wealth Projection Plan", !!isShare);
 }
 
-// ==================== 9. START EVERYTHING (ORDERED SO CACHE LOADS FIRST) ====================
+// ==================== 9. START EVERYTHING ====================
 document.addEventListener("DOMContentLoaded", async function() {
   renderOpportunities();
   updateCalculator();
@@ -1086,4 +1099,14 @@ async function downloadAllNfoPoster(isShare) {
 }
 
 async function downloadAllNcdPoster(isShare) {
-  var list = (typeof displayedNCDList !== "undefined"
+  var list = (typeof displayedNCDList !== "undefined" && displayedNCDList.length > 0) ? displayedNCDList : fallbackNCDs;
+  var canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 340 + list.length * 120;
+  var ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f4f7fb";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, 0, canvas.width, 175);
+  
