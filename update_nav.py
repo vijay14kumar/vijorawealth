@@ -1,21 +1,18 @@
 #!/usr/bin/env python3
-# Vijora Wealth - Daily Mutual Fund Closing NAV updater
-# Output format remains: c = scheme code, n = scheme name,
-# v = latest closing NAV, d = NAV date, a = fund house.
+# Vijora Wealth - FAST daily Mutual Fund NAV updater
+# Updates nav_data.json using bulk downloads (not thousands of individual API calls).
 
-import concurrent.futures
 import json
 import os
 import re
 import shutil
 import tempfile
-import time
 from datetime import datetime
-from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 AMFI_URL = "https://portal.amfiindia.com/spages/NAVAll.txt"
-MFAPI_BASE = "https://api.mfapi.in"
+MFAPI_BULK_URL = "https://api.mfapi.in/mf/latest"
+
 INPUT_FILE = "nav_data.json"
 OUTPUT_FILE = "nav_data.json"
 BACKUP_FILE = "nav_data_backup.json"
@@ -26,43 +23,38 @@ USER_AGENT = (
     "Chrome/125.0.0.0 Safari/537.36"
 )
 
-# Set to True if you want every currently listed AMFI scheme appended
-# to nav_data.json, in addition to updating the schemes already present.
+# True = append newly listed AMFI schemes to nav_data.json.
 ADD_NEW_AMFI_SCHEMES = True
 
-# Keep this moderate to avoid overloading MFAPI during fallback.
-MFAPI_WORKERS = 12
-REQUEST_TIMEOUT = 45
+TIMEOUT_SECONDS = 60
 
 
-def http_get(url, timeout=REQUEST_TIMEOUT):
+def download_text(url):
     request = Request(
         url,
         headers={
             "User-Agent": USER_AGENT,
-            "Accept": "text/plain,application/json,*/*",
-            "Connection": "close",
+            "Accept": "application/json,text/plain,*/*",
         },
     )
-    with urlopen(request, timeout=timeout) as response:
+    with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
         return response.read().decode("utf-8-sig", errors="replace")
 
 
 def clean_nav(value):
     try:
         number = float(str(value).replace(",", "").strip())
-        if number > 0 and number < float("inf"):
+        if number > 0 and number != float("inf"):
             return f"{number:.4f}"
     except (TypeError, ValueError, OverflowError):
         pass
     return ""
 
 
-def valid_date(value):
+def clean_date(value):
     value = str(value or "").strip()
     if not value:
         return ""
-    # AMFI usually supplies dd-MMM-yyyy; MFAPI commonly uses dd-mm-yyyy.
     for fmt in ("%d-%b-%Y", "%d-%m-%Y", "%d/%m/%Y", "%Y-%m-%d"):
         try:
             return datetime.strptime(value, fmt).strftime("%d-%b-%Y")
@@ -71,180 +63,142 @@ def valid_date(value):
     return value
 
 
-def parse_amfi(text):
-    """Parse AMFI NAVAll.txt into {scheme_code: scheme_record}."""
-    result = {}
-    current_fund_house = "AMFI Verified"
+def parse_amfi(raw_text):
+    records = {}
+    fund_house = "AMFI Verified"
 
-    for raw_line in text.splitlines():
+    for raw_line in raw_text.splitlines():
         line = raw_line.strip()
         if not line:
             continue
 
         parts = [part.strip() for part in line.split(";")]
 
-        # NAV data rows: Scheme Code;ISIN1;ISIN2;Scheme Name;NAV;Date
+        # AMFI format: code;ISIN1;ISIN2;scheme name;NAV;NAV date
         if len(parts) >= 6 and parts[0].isdigit():
             code = parts[0]
             name = parts[3]
             nav = clean_nav(parts[4])
-            date = valid_date(parts[5])
+            date = clean_date(parts[5])
 
             if name and nav and date:
-                result[code] = {
+                records[code] = {
                     "c": code,
                     "n": name,
                     "v": nav,
                     "d": date,
-                    "a": current_fund_house,
+                    "a": fund_house,
                 }
-            continue
-
-        # AMC / fund-house heading lines are not semicolon-delimited.
-        if ";" not in line and not re.search(
-            r"(open ended|close ended|interval fund|scheme code)",
+        elif ";" not in line and not re.search(
+            r"open ended|close ended|interval fund|scheme code",
             line,
             flags=re.IGNORECASE,
         ):
-            current_fund_house = line
+            fund_house = line
 
-    return result
+    return records
 
 
 def fetch_amfi():
-    print("1/4: Downloading NAV from official AMFI source...")
+    print("[1/3] Downloading AMFI NAV file...")
     try:
-        raw = http_get(AMFI_URL)
+        raw = download_text(AMFI_URL)
         if len(raw) < 50000:
+            raise RuntimeError(f"AMFI response too small: {len(raw)} bytes")
+        records = parse_amfi(raw)
+        if len(records) < 1000:
             raise RuntimeError(
-                f"AMFI response looks incomplete ({len(raw)} bytes)."
+                f"AMFI parsed only {len(records)} valid records"
             )
-        schemes = parse_amfi(raw)
-        if len(schemes) < 1000:
-            raise RuntimeError(
-                f"Only {len(schemes)} valid schemes parsed from AMFI."
-            )
-        print(f"   AMFI returned {len(schemes)} schemes.")
-        return schemes
+        print(f"      AMFI records: {len(records)}")
+        return records
     except Exception as exc:
-        print(f"   AMFI download/parse failed: {exc}")
+        print(f"      AMFI unavailable: {exc}")
+        return {}
+
+
+def fetch_mfapi_bulk():
+    """One bulk request for all schemes; avoids one request per scheme."""
+    print("[2/3] Downloading MFAPI bulk latest NAV (single request)...")
+    try:
+        raw = download_text(MFAPI_BULK_URL)
+        payload = json.loads(raw)
+
+        # Current documented response is a JSON list.
+        if isinstance(payload, dict):
+            payload = payload.get("data", [])
+
+        if not isinstance(payload, list):
+            raise ValueError("Unexpected MFAPI bulk response format")
+
+        records = {}
+        for item in payload:
+            if not isinstance(item, dict):
+                continue
+
+            code = str(item.get("schemeCode", "")).strip()
+            nav = clean_nav(item.get("nav", ""))
+            date = clean_date(item.get("date", ""))
+            name = str(item.get("schemeName", "")).strip()
+            fund_house = str(item.get("fundHouse", "")).strip()
+
+            if code and nav and date:
+                records[code] = {
+                    "c": code,
+                    "n": name,
+                    "v": nav,
+                    "d": date,
+                    "a": fund_house or "AMFI Verified",
+                }
+
+        print(f"      MFAPI bulk records: {len(records)}")
+        return records
+
+    except Exception as exc:
+        print(f"      MFAPI bulk unavailable: {exc}")
         return {}
 
 
 def load_existing():
     if not os.path.isfile(INPUT_FILE):
-        raise FileNotFoundError(
-            f"{INPUT_FILE} was not found in the repository root."
-        )
+        raise FileNotFoundError(f"{INPUT_FILE} not found.")
 
     with open(INPUT_FILE, "r", encoding="utf-8") as file:
         data = json.load(file)
 
     if not isinstance(data, list):
-        raise ValueError(
-            f"{INPUT_FILE} must contain a JSON array (list of schemes)."
-        )
+        raise ValueError("nav_data.json must contain a JSON array.")
 
     cleaned = []
     seen = set()
 
-    for item in data:
-        if not isinstance(item, dict):
+    for row in data:
+        if not isinstance(row, dict):
             continue
 
-        code = str(item.get("c", "")).strip()
+        code = str(row.get("c", "")).strip()
         if not code or code in seen:
             continue
 
         seen.add(code)
         cleaned.append({
             "c": code,
-            "n": str(item.get("n", "")).strip(),
-            "v": clean_nav(item.get("v", "")),
-            "d": valid_date(item.get("d", "")),
-            "a": str(item.get("a", "AMFI Verified")).strip()
+            "n": str(row.get("n", "")).strip(),
+            "v": clean_nav(row.get("v", "")),
+            "d": clean_date(row.get("d", "")),
+            "a": str(row.get("a", "AMFI Verified")).strip()
                  or "AMFI Verified",
         })
 
     return cleaned
 
 
-def fetch_mfapi_scheme(item):
-    """Fallback for one scheme when AMFI did not return its code."""
-    code = str(item.get("c", "")).strip()
-    if not code:
-        return None
-
-    url = f"{MFAPI_BASE}/mf/{code}/latest"
-    try:
-        payload = json.loads(http_get(url, timeout=25))
-        data = payload.get("data") or []
-        meta = payload.get("meta") or {}
-
-        if not data:
-            return None
-
-        latest = data[0]
-        nav = clean_nav(latest.get("nav", ""))
-        date = valid_date(latest.get("date", ""))
-
-        if not nav or not date:
-            return None
-
-        return code, {
-            "v": nav,
-            "d": date,
-            "a": meta.get("fund_house") or item.get("a") or "AMFI Verified",
-        }
-    except (HTTPError, URLError, TimeoutError, ValueError, KeyError) as exc:
-        print(f"   MFAPI failed for scheme {code}: {exc}")
-        return None
-    except Exception:
-        return None
-
-
-def fetch_mfapi_fallback(missing_items):
-    if not missing_items:
-        return {}
-
-    print(
-        "2/4: Trying MFAPI fallback for "
-        f"{len(missing_items)} schemes missing from AMFI..."
-    )
-    found = {}
-
-    with concurrent.futures.ThreadPoolExecutor(
-        max_workers=MFAPI_WORKERS
-    ) as executor:
-        futures = [
-            executor.submit(fetch_mfapi_scheme, item)
-            for item in missing_items
-        ]
-        for future in concurrent.futures.as_completed(futures):
-            result = future.result()
-            if result:
-                code, values = result
-                found[code] = values
-
-    print(f"   MFAPI fallback returned {len(found)} schemes.")
-    return found
-
-
-def backup_existing_file():
-    if not os.path.isfile(OUTPUT_FILE):
-        return
-
-    # Keep a simple latest backup file, replacing it on each successful run.
-    shutil.copy2(OUTPUT_FILE, BACKUP_FILE)
-    print(f"   Backup saved as {BACKUP_FILE}.")
-
-
-def save_json_safely(data):
-    directory = os.path.dirname(os.path.abspath(OUTPUT_FILE))
+def save_safely(data):
+    folder = os.path.dirname(os.path.abspath(OUTPUT_FILE))
     fd, temp_path = tempfile.mkstemp(
         prefix="nav_data_",
         suffix=".tmp",
-        dir=directory,
+        dir=folder,
     )
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
@@ -265,103 +219,101 @@ def save_json_safely(data):
 
 
 def main():
-    print("=" * 58)
-    print("VIJORA WEALTH - MUTUAL FUND CLOSING NAV UPDATE")
-    print("=" * 58)
+    started = datetime.now()
+    print("=" * 55)
+    print("VIJORA WEALTH - FAST NAV UPDATE")
+    print("=" * 55)
 
     existing = load_existing()
-    print(f"Existing schemes in nav_data.json: {len(existing)}")
+    print(f"Existing schemes: {len(existing)}")
 
-    # AMFI is the primary source for latest published NAV values.
-    amfi_data = fetch_amfi()
+    # Primary source: official AMFI.
+    amfi = fetch_amfi()
 
-    if not amfi_data:
-        # If AMFI is unavailable, try MFAPI for every existing scheme.
-        print("3/4: AMFI unavailable; using MFAPI for existing schemes.")
-        fallback = fetch_mfapi_fallback(existing)
-        market_data = {}
-        for code, values in fallback.items():
-            market_data[code] = values
-    else:
-        market_data = amfi_data
+    # Secondary source: one bulk MFAPI request only when needed.
+    need_mfapi = not amfi
+    if amfi:
+        missing_codes = {
+            row["c"] for row in existing if row["c"] not in amfi
+        }
+        need_mfapi = bool(missing_codes)
+        print(f"      Existing codes not found in AMFI: {len(missing_codes)}")
 
-        # Only query MFAPI for existing codes not found in AMFI.
-        missing = [
-            item for item in existing
-            if item["c"] not in market_data
-        ]
-        fallback = fetch_mfapi_fallback(missing)
-        for code, values in fallback.items():
-            market_data[code] = values
+    mfapi = fetch_mfapi_bulk() if need_mfapi else {}
 
-    # Update existing entries, retaining the last known good NAV if
-    # a source has no current record for that scheme.
+    # Prefer AMFI values. Use MFAPI only for codes absent from AMFI.
+    latest_by_code = dict(amfi)
+    for code, row in mfapi.items():
+        if code not in latest_by_code:
+            latest_by_code[code] = row
+
     output = []
-    existing_codes = set()
+    old_codes = set()
     updated = 0
     retained = 0
-    unavailable = 0
+    blank = 0
 
-    for item in existing:
-        code = item["c"]
-        existing_codes.add(code)
-        latest = market_data.get(code)
+    for row in existing:
+        code = row["c"]
+        old_codes.add(code)
+        latest = latest_by_code.get(code)
 
         if latest and clean_nav(latest.get("v")) and latest.get("d"):
-            item["v"] = clean_nav(latest["v"])
-            item["d"] = valid_date(latest["d"])
+            row["v"] = clean_nav(latest["v"])
+            row["d"] = clean_date(latest["d"])
             if latest.get("a"):
-                item["a"] = latest["a"]
+                row["a"] = latest["a"]
+            if latest.get("n"):
+                row["n"] = latest["n"]
             updated += 1
-        elif item.get("v") and item.get("d"):
+        elif row["v"] and row["d"]:
+            # Keep last known valid NAV if neither source has a record.
             retained += 1
         else:
-            unavailable += 1
+            blank += 1
 
-        output.append(item)
+        output.append(row)
 
-    # Append all valid schemes in the current AMFI file that are not
-    # already in the user's JSON. This makes new AMFI schemes searchable.
+    # Add new AMFI schemes, not all historical/discontinued MFAPI schemes.
     added = 0
-    if ADD_NEW_AMFI_SCHEMES and amfi_data:
-        for code, scheme in amfi_data.items():
-            if code in existing_codes:
+    if ADD_NEW_AMFI_SCHEMES:
+        for code, row in amfi.items():
+            if code in old_codes:
                 continue
-            output.append({
-                "c": code,
-                "n": scheme["n"],
-                "v": scheme["v"],
-                "d": scheme["d"],
-                "a": scheme["a"],
-            })
+            output.append(row)
             added += 1
 
-    # Never overwrite the original file with an empty or obviously bad result.
     valid_count = sum(
-        1 for item in output
-        if clean_nav(item.get("v")) and item.get("d")
+        1 for row in output
+        if clean_nav(row.get("v")) and row.get("d")
     )
-    if not output or valid_count < min(500, len(existing)):
+
+    # Safety check: never replace a working file with an empty/failed update.
+    if not output:
+        raise RuntimeError("No scheme data. Original JSON left unchanged.")
+    if valid_count == 0:
         raise RuntimeError(
-            "Safety check failed: too few valid NAV records. "
-            "Original nav_data.json has not been overwritten."
+            "No valid NAV records received. Original JSON left unchanged."
         )
 
-    print("4/4: Saving updated nav_data.json...")
-    backup_existing_file()
-    save_json_safely(output)
+    print("[3/3] Saving updated JSON...")
+    if os.path.isfile(OUTPUT_FILE):
+        shutil.copy2(OUTPUT_FILE, BACKUP_FILE)
+        print(f"      Backup: {BACKUP_FILE}")
 
-    print("-" * 58)
-    print("UPDATE COMPLETED")
-    print(f"Existing schemes:       {len(existing)}")
-    print(f"Existing schemes updated: {updated}")
-    print(f"Old valid NAV retained: {retained}")
-    print(f"NAV unavailable/blank:  {unavailable}")
-    print(f"New AMFI schemes added: {added}")
-    print(f"Total schemes saved:    {len(output)}")
-    print(f"Records with NAV/date:  {valid_count}")
-    print(f"Output file:            {OUTPUT_FILE}")
-    print("=" * 58)
+    save_safely(output)
+
+    elapsed = (datetime.now() - started).total_seconds()
+    print("-" * 55)
+    print("UPDATE FINISHED")
+    print(f"Existing schemes updated : {updated}")
+    print(f"Previous NAV retained    : {retained}")
+    print(f"Schemes still blank      : {blank}")
+    print(f"New AMFI schemes added   : {added}")
+    print(f"Total schemes saved      : {len(output)}")
+    print(f"Valid NAV records        : {valid_count}")
+    print(f"Time taken               : {elapsed:.1f} seconds")
+    print("=" * 55)
 
 
 if __name__ == "__main__":
