@@ -730,4 +730,185 @@ document.addEventListener("click", function(e) {
   }
 });
 
+// ==================== LATEST NFO SECTION + JPG POSTER ====================
+var displayedNFOList = [];
+
+var fallbackNFOList = [
+  {
+    amc: "HDFC Mutual Fund",
+    name: "HDFC BSE Capital Markets ETF",
+    category: "Sectoral / Capital Markets ETF",
+    openDate: "24 Dec 2026",
+    closeDate: "04 Jan 2027",
+    allotmentDate: "11 Jan 2027",
+    minInvest: "₹500",
+    status: "● Live NFO"
+  },
+  {
+    amc: "Motilal Oswal Mutual Fund",
+    name: "Motilal Oswal Nifty Energy Index Fund",
+    category: "Thematic Index Fund",
+    openDate: "22 Dec 2026",
+    closeDate: "31 Dec 2026",
+    allotmentDate: "07 Jan 2027",
+    minInvest: "₹500 (SIP/Lumpsum)",
+    status: "● Live NFO"
+  }
+];
+
+async function loadLatestNFOs() {
+  var nfoGrid = findEl(["nfo-grid", "nfoGrid", "nfo-list", "nfoContainer"]);
+  if (!nfoGrid) return;
+
+  var rawList = fallbackNFOList;
+  try {
+    var res = await fetch("./nfos.json?t=" + Date.now());
+    if (res.ok) {
+      var json = await res.json();
+      var arr = Array.isArray(json) ? json : (json.nfos || json.data || []);
+      if (arr.length > 0) rawList = arr;
+    }
+  } catch (e) {}
+
+  var today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  displayedNFOList = rawList.map(function(item) {
+    var openStr = item.openDate || item.open_date || "—";
+    var closeStr = item.closeDate || item.close_date || "—";
+    var openD = new Date(openStr);
+    var closeD = new Date(closeStr);
+    openD.setHours(0, 0, 0, 0);
+    closeD.setHours(23, 59, 59, 999);
+
+    var liveStatus = item.status || "● Live NFO";
+    if (!isNaN(openD.getTime()) && !isNaN(closeD.getTime())) {
+      if (today < openD) liveStatus = "● Upcoming NFO";
+      else if (today.toDateString() === closeD.toDateString()) liveStatus = "● Closing Today";
+      else if (today >= openD && today <= closeD) liveStatus = "● Live NFO";
+      else liveStatus = "CLOSED";
+    }
+
+    return {
+      amc: item.amc || item.fund_house || "Mutual Fund",
+      name: item.name || item.scheme_name || "New Fund Offer",
+      category: item.category || item.scheme_category || "Mutual Fund NFO",
+      openDate: openStr,
+      closeDate: closeStr,
+      allotmentDate: item.allotmentDate || item.allotment_date || "—",
+      minInvest: item.minInvest || item.min_investment || "₹500",
+      dynamicStatus: liveStatus
+    };
+  }).filter(function(n) { return n.dynamicStatus !== "CLOSED"; });
+
+  if (displayedNFOList.length === 0) {
+    nfoGrid.innerHTML = '<div style="padding:20px;text-align:center;color:#64748b;">No active NFOs at the moment. Check back soon!</div>';
+    return;
+  }
+
+  nfoGrid.innerHTML = displayedNFOList.map(function(nfo) {
+    var msg = encodeURIComponent("Hello Vijora Wealth, I would like details on investing in the *" + nfo.name + "* NFO.");
+    return (
+      '<div class="opp-card"><div>' +
+      '<div class="opp-top"><span class="opp-tag">' + nfo.category + '</span><span class="opp-status">' + nfo.dynamicStatus + '</span></div>' +
+      '<h3 class="opp-title">' + nfo.name + '</h3>' +
+      '<div class="opp-metrics">' +
+      '<div class="metric-item"><span>NFO Period</span><strong>' + nfo.openDate + ' - ' + nfo.closeDate + '</strong></div>' +
+      '<div class="metric-item"><span>Allotment Date</span><strong>' + nfo.allotmentDate + '</strong></div>' +
+      '<div class="metric-item"><span>Min. Investment</span><strong>' + nfo.minInvest + '</strong></div>' +
+      '<div class="metric-item"><span>Offer Price</span><strong>₹10 / Unit</strong></div>' +
+      '<div class="metric-item" style="grid-column: span 2;"><span>Fund House</span><strong>' + nfo.amc + '</strong></div>' +
+      '</div></div>' +
+      '<a href="' + WA_HOST + SL + WHATSAPP_NUMBER + '?text=' + msg + '" target="_blank" class="opp-cta">📲 Apply / Details on WhatsApp</a></div>'
+    );
+  }).join("");
+}
+
+async function downloadAllNfoPoster(isShare) {
+  var list = displayedNFOList.length > 0 ? displayedNFOList : fallbackNFOList;
+  var c = document.createElement("canvas");
+  c.width = 1080;
+  c.height = 340 + list.length * 125;
+  var ctx = c.getContext("2d");
+
+  ctx.fillStyle = "#f4f7fb";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, 0, c.width, 175);
+  ctx.fillStyle = "#d4af37";
+  ctx.fillRect(0, 175, c.width, 6);
+
+  var logo = await getBrandLogo();
+  if (logo) ctx.drawImage(logo, 48, 32, 86, 86);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 34px sans-serif";
+  ctx.fillText("VIJORA WEALTH", 152, 72);
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText("LATEST NEW FUND OFFERS (NFO)  |  " + ARN_NUMBER, 152, 106);
+
+  list.forEach(function(nfo, i) {
+    var y = 200 + i * 125;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(48, y, 984, 108);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeRect(48, y, 984, 108);
+    ctx.fillStyle = "#d4af37";
+    ctx.fillRect(48, y, 7, 108);
+
+    ctx.fillStyle = "#0b192c";
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText(nfo.name, 72, y + 36);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "15px sans-serif";
+    ctx.fillText(nfo.amc + " | " + nfo.category, 72, y + 62);
+    ctx.fillStyle = "#059669";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText("Open: " + nfo.openDate + " | Close: " + nfo.closeDate + " | Min: " + nfo.minInvest, 72, y + 88);
+  });
+
+  var fy = c.height - 115;
+  ctx.fillStyle = "#0b192c";
+  ctx.fillRect(0, fy, c.width, 115);
+  ctx.fillStyle = "#f7e488";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText("Invest Now with VIJORA WEALTH (" + ARN_NUMBER + ") | +91 96088 88804 | vijorawealth.com", 48, fy + 48);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "13px sans-serif";
+  ctx.fillText("Mutual Fund investments are subject to market risks. Read all scheme related documents carefully.", 48, fy + 82);
+
+  var fileName = "Vijora_Wealth_Latest_NFOs.jpg";
+  var dataUrl = c.toDataURL("image/jpeg", 0.95);
+  if (!isShare) {
+    var a = document.createElement("a");
+    a.download = fileName;
+    a.href = dataUrl;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    return;
+  }
+
+  var msg = "VIJORA WEALTH (" + ARN_NUMBER + ") - Latest Active Mutual Fund NFOs";
+  c.toBlob(async function(blob) {
+    if (blob && navigator.canShare) {
+      var f = new File([blob], fileName, { type: "image/jpeg" });
+      if (navigator.canShare({ files: [f] })) {
+        try { await navigator.share({ files: [f], title: "Vijora Wealth NFOs", text: msg }); return; } catch (e) {}
+      }
+    }
+    var a = document.createElement("a");
+    a.download = fileName;
+    a.href = dataUrl;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.open(WA_HOST + SL + "?text=" + encodeURIComponent(msg), "_blank");
+  }, "image/jpeg", 0.95);
+}
+
+loadLatestNFOs();
+
+
 // PART 2 END
