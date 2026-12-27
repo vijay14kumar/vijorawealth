@@ -7,29 +7,27 @@ import urllib.request
 OUTPUT_FILE = "nav_data.json"
 SSL_CTX = ssl._create_unverified_context()
 
-# URLs को सुरक्षित तरीके से जोड़ा गया है ताकि पाथ बिल्कुल न कटे
 S = chr(47)
-AMFI_PATH = S + "spages" + S + "NAVAll.txt"
-AMFI_1 = "https:" + S + S + "amfiindia.com" + AMFI_PATH
-AMFI_2 = "https:" + S + S + "amfiindia.com" + AMFI_PATH
-MFAPI_BULK = "https:" + S + S + "api.mfapi.in" + S + "mf"
-PROXY_1 = "https:" + S + S + "api.allorigins.win" + S + "raw?url="
-PROXY_2 = "https:" + S + S + "corsproxy.io" + S + "?"
+P = S + "spages" + S + "NAVAll.txt"
+U1 = "https:" + S + S + "amfiindia.com" + P
+U2 = "https:" + S + S + "amfiindia.com" + P
+PX1 = "https:" + S + S + "api.allorigins.win" + S + "raw?url="
+PX2 = "https:" + S + S + "corsproxy.io" + S + "?"
 
 
-def get_data(url, timeout=60):
+def fetch_raw(url, timeout=60):
     req = urllib.request.Request(
         url,
         headers={
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
-            "Accept": "text/plain,application/json,*/*"
+            "Accept": "text/plain,*/*"
         }
     )
     with urllib.request.urlopen(req, timeout=timeout, context=SSL_CTX) as resp:
         return resp.read().decode("utf-8", errors="ignore")
 
 
-def parse_amfi(raw_text):
+def parse_amfi_txt(raw_text):
     schemes = []
     amc = "AMFI Verified"
     for line in raw_text.splitlines():
@@ -58,51 +56,36 @@ def parse_amfi(raw_text):
 
 
 def main():
-    schemes = []
-
-    urls_to_try = [
-        AMFI_1,
-        AMFI_2,
-        PROXY_1 + urllib.parse.quote(AMFI_1, safe=""),
-        PROXY_1 + urllib.parse.quote(AMFI_2, safe=""),
-        PROXY_2 + urllib.parse.quote(AMFI_1, safe="")
+    sources = [
+        U1,
+        U2,
+        PX1 + urllib.parse.quote(U1, safe=""),
+        PX1 + urllib.parse.quote(U2, safe=""),
+        PX2 + urllib.parse.quote(U1, safe=""),
+        PX2 + urllib.parse.quote(U2, safe="")
     ]
 
-    for url in urls_to_try:
+    schemes = []
+    for src in sources:
         try:
-            print("Trying:", url)
-            text = get_data(url, timeout=60)
-            if len(text) > 100000 and ";" in text:
-                schemes = parse_amfi(text)
-                if len(schemes) > 5000:
-                    print("SUCCESS! Downloaded", len(schemes), "schemes with closing NAV.")
+            print("Fetching:", src)
+            raw = fetch_raw(src, timeout=60)
+            if len(raw) > 100000 and ";" in raw:
+                parsed = parse_amfi_txt(raw)
+                if len(parsed) > 5000:
+                    schemes = parsed
+                    print("SUCCESS! Parsed", len(schemes), "active schemes with closing NAV.")
                     break
         except Exception as e:
-            print("Skipped:", e)
+            print("Attempt failed:", e)
 
     if len(schemes) < 5000:
-        print("AMFI blocked from GitHub IP, saving MFAPI scheme list...")
-        raw_mf = get_data(MFAPI_BULK, timeout=45)
-        master = json.loads(raw_mf)
-        for item in master:
-            code = str(item.get("schemeCode", "")).strip()
-            name = item.get("schemeName", "").strip()
-            if code and name:
-                schemes.append({
-                    "c": code,
-                    "n": name,
-                    "v": "",
-                    "d": "",
-                    "a": "AMFI Verified"
-                })
-
-    if len(schemes) < 1000:
-        raise RuntimeError("No schemes downloaded.")
+        raise RuntimeError("Could not fetch AMFI NAVAll.txt. Keeping existing nav_data.json intact.")
 
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump(schemes, f, ensure_ascii=False, separators=(",", ":"))
 
-    print("Saved", OUTPUT_FILE, "Total:", len(schemes))
+    print("Updated", OUTPUT_FILE, "successfully! Size:", os.path.getsize(OUTPUT_FILE), "bytes")
 
 
 if __name__ == "__main__":
