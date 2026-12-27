@@ -52,7 +52,7 @@ def parse_nav_data(raw_text):
                         continue
                     nav_clean = f"{nav_val:.4f}"
                 except ValueError:
-                    # Skip closed/N.A. schemes with no active NAV
+                    # जिन पुरानी/बंद स्कीम्स में N.A. लिखा है उन्हें छोड़ दें
                     continue
 
                 if name:
@@ -64,7 +64,6 @@ def parse_nav_data(raw_text):
                         "a": current_amc
                     })
         else:
-            # Non-semicolon lines are AMC names or Category headers
             if (
                 not line.startswith("Open Ended")
                 and not line.startswith("Close Ended")
@@ -79,15 +78,13 @@ def parse_nav_data(raw_text):
 def main():
     raw = fetch_amfi_text()
     if not raw:
-        print("ERROR: Could not download AMFI NAVAll.txt. Keeping existing file.")
-        return
+        raise RuntimeError("Could not download AMFI NAVAll.txt from any endpoint.")
 
     schemes = parse_nav_data(raw)
     print(f"Parsed {len(schemes)} active schemes with valid NAVs.")
 
     if len(schemes) < 5000:
-        print("ERROR: Too few valid schemes parsed. Aborting overwrite.")
-        return
+        raise RuntimeError(f"Too few valid schemes parsed ({len(schemes)}).")
 
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump(schemes, f, ensure_ascii=False, separators=(",", ":"))
