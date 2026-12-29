@@ -1,36 +1,6 @@
 {
-  "updatedAt": "28 Dec 2026 02:40 AM",
+  "updatedAt": "29 Dec 2026 03:34 AM",
   "nfos": [
-    {
-      "amc": "Bandhan Mutual Fund",
-      "name": "Bandhan Nifty India Defence Index Fund",
-      "category": "Index Fund",
-      "openDate": "14 Dec 2026",
-      "closeDate": "28 Dec 2026",
-      "allotmentDate": "04 Jan 2027",
-      "minInvest": "₹500 / ₹5,000",
-      "status": "● Live NFO"
-    },
-    {
-      "amc": "Axis Mutual Fund",
-      "name": "Axis Nifty Midsmallcap 400 Index Fund",
-      "category": "Index Fund",
-      "openDate": "14 Dec 2026",
-      "closeDate": "28 Dec 2026",
-      "allotmentDate": "04 Jan 2027",
-      "minInvest": "₹500 / ₹5,000",
-      "status": "● Live NFO"
-    },
-    {
-      "amc": "Edelweiss Mutual Fund",
-      "name": "Edelweiss Bse Midcap 150 Momentum 30 Etf",
-      "category": "ETF (Exchange Traded Fund)",
-      "openDate": "14 Dec 2026",
-      "closeDate": "28 Dec 2026",
-      "allotmentDate": "04 Jan 2027",
-      "minInvest": "₹500 / ₹5,000",
-      "status": "● Live NFO"
-    },
     {
       "amc": "quant Mutual Fund",
       "name": "Quant Money Market Fund",
