@@ -298,7 +298,11 @@ async function loadSchemeDetails(code) {
   var reportBox = findEl(["scheme-report-area", "schemeReport", "mf-report-card"]);
   if (reportBox) reportBox.style.display = "block";
 
-  if (schemeCache[code]) { applySchemeData(schemeCache[code], code); return; }
+  if (schemeCache[code]) {
+    applySchemeData(schemeCache[code], code);
+    syncLatestAmfiNav(code);
+    return;
+  }
 
   var localItem = localNavMap[code];
   var matchedScheme = allSchemes.find(function(s) { return String(s.schemeCode) === code; });
@@ -318,36 +322,54 @@ async function loadSchemeDetails(code) {
   var chartBox = findEl(["svg-chart-box", "chart-box", "navChart", "chartContainer"]);
   if (chartBox) chartBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-weight:600;">⏳ Fetching Live AMFI NAV & Growth Chart...</div>';
 
-  fetchJsonWithFallback(MF_HOST + SL + code + SL + "latest", 8000).then(function(latestJson) {
-    if (!schemeCache[code] && latestJson && Array.isArray(latestJson.data) && latestJson.data.length > 0) {
-      var meta = latestJson.meta || {};
-      var latestEntry = latestJson.data[0];
-      var navNum = parseFloat(latestEntry.nav);
-      if (meta.scheme_name) setSchemeTitleText(meta.scheme_name);
-      setSchemeMetaText((meta.scheme_category || "Mutual Fund") + " · " + (meta.fund_house || "AMFI Verified") + " · Code: " + code);
-      if (!isNaN(navNum)) {
-        setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + navNum.toFixed(2));
-        setAnyText(["nav-date", "navDate", "as-of-date"], "As on " + latestEntry.date);
-      }
-    }
-  }).catch(function() {});
+  // AMFI Live NAV ko parallel mein fetch karein
+  var amfiPromise = fetchFromAmfiLive(code);
 
   try {
     var fullJson = await fetchJsonWithFallback(MF_HOST + SL + code, 18000);
     if (fullJson && Array.isArray(fullJson.data) && fullJson.data.length > 0) {
       schemeCache[code] = fullJson;
       applySchemeData(fullJson, code);
+      var amfiEntry = await amfiPromise;
+      if (amfiEntry) patchWithAmfiLive(amfiEntry, code);
       return;
     }
   } catch (e) {}
 
-  var amfiEntry = await fetchFromAmfiLive(code);
-  if (amfiEntry && !schemeCache[code]) {
-    setSchemeTitleText(amfiEntry.name || initialName);
-    setSchemeMetaText("Mutual Fund · " + amfiEntry.amc + " · Code: " + code);
-    setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + amfiEntry.nav.toFixed(2));
-    setAnyText(["nav-date", "navDate", "as-of-date"], "As on " + amfiEntry.date + " (AMFI Live)");
+  var amfiOnly = await amfiPromise;
+  if (amfiOnly) {
+    setSchemeTitleText(amfiOnly.name || initialName);
+    setSchemeMetaText("Mutual Fund · " + amfiOnly.amc + " · Code: " + code);
+    setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + amfiOnly.nav.toFixed(2));
+    setAnyText(["nav-date", "navDate", "as-of-date"], "As on " + amfiOnly.date + " (AMFI Live)");
     if (chartBox) chartBox.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-weight:600;">✓ Live AMFI NAV Loaded</div>';
+  }
+}
+
+async function syncLatestAmfiNav(code) {
+  var amfiEntry = await fetchFromAmfiLive(code);
+  if (amfiEntry) patchWithAmfiLive(amfiEntry, code);
+}
+
+function patchWithAmfiLive(amfiEntry, code) {
+  if (!amfiEntry || !amfiEntry.nav) return;
+  setAnyText(["latest-nav", "latestNav", "nav-value", "navValue"], "₹" + amfiEntry.nav.toFixed(2));
+  setAnyText(["nav-date", "navDate", "as-of-date"], "As on " + amfiEntry.date);
+
+  if (currentNavHistory && currentNavHistory.length > 0) {
+    var lastHist = currentNavHistory[currentNavHistory.length - 1];
+    if (lastHist.dateStr !== amfiEntry.date) {
+      var parts = amfiEntry.date.split("-");
+      var months = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
+      var m = months[parts[1]] || parts[1];
+      var dObj = new Date(parts[2] + "-" + m + "-" + parts[0]);
+      if (!isNaN(dObj.getTime())) {
+        currentNavHistory.push({ dateStr: amfiEntry.date, dateObj: dObj, nav: amfiEntry.nav });
+        calculateMetrics();
+        var activeRangeBtn = document.querySelector(".range-btn[data-range].active");
+        renderSvgGraph(activeRangeBtn ? activeRangeBtn.dataset.range : "1Y");
+      }
+    }
   }
 }
 
@@ -370,6 +392,7 @@ function applySchemeData(json, code) {
   calculateMetrics();
   renderSvgGraph("1Y");
 }
+
 
 function getNavDaysAgo(days) {
   var latest = currentNavHistory[currentNavHistory.length - 1];
