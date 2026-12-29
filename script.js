@@ -376,7 +376,7 @@ function patchWithAmfiLive(amfiEntry, code) {
 function applySchemeData(json, code) {
   var meta = json.meta || {};
   var schemeCode = meta.scheme_code || code || "";
-  var localItem = localNavMap[code];
+  var localItem = localNavMap[String(code)];
   setSchemeTitleText(meta.scheme_name || (localItem && localItem.n) || json.schemeName || "Mutual Fund Scheme");
   setSchemeMetaText((meta.scheme_category || "Mutual Fund") + " · " + (meta.fund_house || "AMFI Verified") + (schemeCode ? " · Code: " + schemeCode : ""));
 
@@ -384,6 +384,24 @@ function applySchemeData(json, code) {
     var parts = d.date.split("-");
     return { dateStr: d.date, dateObj: new Date(parts[2] + "-" + parts[1] + "-" + parts[0]), nav: parseFloat(d.nav) };
   }).filter(function(d) { return !isNaN(d.nav); }).reverse();
+
+  // अपनी nav_data.json फ़ाइल के ताज़ा AMFI NAV से पुराने mfapi डेटा को अपडेट करें
+  if (localItem && localItem.v && localItem.d && currentNavHistory.length > 0) {
+    var parts = localItem.d.split("-");
+    var months = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
+    var m = months[parts[1]] || parts[1];
+    var localDateObj = new Date(parts[2] + "-" + m + "-" + parts[0]);
+    var lastHist = currentNavHistory[currentNavHistory.length - 1];
+    var localNav = parseFloat(localItem.v);
+
+    if (!isNaN(localDateObj.getTime()) && !isNaN(localNav) && localDateObj > lastHist.dateObj) {
+      currentNavHistory.push({
+        dateStr: localItem.d,
+        dateObj: localDateObj,
+        nav: localNav
+      });
+    }
+  }
 
   document.querySelectorAll(".range-btn[data-range]").forEach(function(b) { b.classList.remove("active"); });
   var defaultBtn = document.querySelector('.range-btn[data-range="1Y"]');
