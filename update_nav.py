@@ -1,76 +1,41 @@
-import urllib.request
-import json
-import os
+name: Auto Update AMFI NAV Data
 
-MY_WORKER_URL = "/".join(["https:", "", "amfi-proxy.epubds.workers.dev"])
-OUTPUT_FILE = "nav_data.json"
+on:
+  workflow_dispatch: # Manual run button ke liye
+  schedule:
+    # 1st Update: Monday to Saturday — Subah 4:00 AM IST (22:30 UTC Sun-Fri)
+    - cron: '30 22 * * 0-5'
 
-def build_nav_json():
-    print("Fetching AMFI data via Cloudflare Worker: " + MY_WORKER_URL)
-    req = urllib.request.Request(
-        MY_WORKER_URL,
-        headers={"User-Agent": "Mozilla/5.0"}
-    )
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        raw_text = resp.read().decode("utf-8", errors="ignore")
+    # 2nd Update: Monday to Saturday — Subah 10:30 AM IST (05:00 UTC Mon-Sat)
+    - cron: '0 5 * * 1-6'
 
-    nav_list = []
-    seen_codes = set()
+permissions:
+  contents: write
 
-    for line in raw_text.splitlines():
-        line = line.strip()
-        if not line or ";" not in line:
-            continue
-        parts = [p.strip() for p in line.split(";")]
+jobs:
+  update-nav:
+    runs-on: ubuntu-latest
 
-        code = parts[0]
-        if not code.isdigit() or code in seen_codes:
-            continue
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-        # Naya 8-column AMFI format: Code;ISIN1;ISIN2;Scheme Name;Plan;Option;NAV;Date
-        if len(parts) >= 8:
-            base_name = parts[3]
-            plan = parts[4]
-            option = parts[5]
-            nav_str = parts[6]
-            date_str = parts[7]
-            extra = " - ".join([x for x in [plan, option] if x and x != "-"])
-            name = (base_name + " - " + extra) if extra else base_name
-        # Purana 6-column AMFI format: Code;ISIN1;ISIN2;Scheme Name;NAV;Date
-        elif len(parts) >= 6:
-            name = parts[3]
-            nav_str = parts[4]
-            date_str = parts[5]
-        else:
-            continue
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
-        try:
-            nav_val = float(nav_str)
-            if nav_val <= 0:
-                continue
-        except ValueError:
-            continue
+      - name: Install dependencies
+        run: |
+          pip install requests
 
-        if not name or not date_str:
-            continue
+      - name: Run NAV update script
+        run: |
+          python update_nav.py
 
-        seen_codes.add(code)
-        nav_list.append({
-            "c": code,
-            "n": name,
-            "v": round(nav_val, 4),
-            "d": date_str
-        })
-
-    print("Total valid schemes extracted: " + str(len(nav_list)))
-    if len(nav_list) < 5000:
-        raise RuntimeError("Too few schemes (" + str(len(nav_list)) + ").")
-
-    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
-        json.dump(nav_list, f, separators=(",", ":"), ensure_ascii=False)
-
-    size_kb = os.path.getsize(OUTPUT_FILE) / 1024
-    print("Saved " + OUTPUT_FILE + " successfully (" + f"{size_kb:.1f}" + " KB) with full NAV & Date!")
-
-if __name__ == "__main__":
-    build_nav_json()
+      - name: Commit and push updated nav_data.json
+        run: |
+          git config --local user.email "github-actions[bot]@github.com"
+          git config --local user.name "github-actions[bot]"
+          git add nav_data.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-update NAV data [skip ci]" && git push)
