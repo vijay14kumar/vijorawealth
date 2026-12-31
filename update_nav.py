@@ -2,7 +2,7 @@ import os
 import json
 import time
 from datetime import datetime
-import requests
+from urllib.request import Request, urlopen
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 AMFI_URLS = [
@@ -18,6 +18,13 @@ HEADERS = {
 }
 HISTORY_DIR = "history"
 TEN_YEARS_AGO = datetime(datetime.now().year - 10, 1, 1)
+
+def http_get_text(url, timeout=30):
+    req = Request(url, headers=HEADERS)
+    with urlopen(req, timeout=timeout) as resp:
+        if resp.status == 200:
+            return resp.read().decode("utf-8", errors="ignore")
+    return ""
 
 def parse_any_date(d_str):
     for fmt in ("%d-%b-%Y", "%d-%m-%Y"):
@@ -36,10 +43,10 @@ def fetch_master_nav():
         try:
             print(f"Fetching AMFI master from: {url}")
             sep = "&" if "?" in url else "?"
-            res = requests.get(f"{url}{sep}_t={int(time.time())}", headers=HEADERS, timeout=30)
-            if res.status_code == 200 and "Scheme Code;" in res.text and len(res.text) > 50000:
+            text = http_get_text(f"{url}{sep}_t={int(time.time())}", timeout=30)
+            if "Scheme Code;" in text and len(text) > 50000:
                 print(f"Success from: {url}")
-                return res.text
+                return text
         except Exception as e:
             print(f"Failed {url}: {e}")
     raise RuntimeError("AMFI/Proxy se master NAV data nahi mil paya.")
@@ -51,9 +58,9 @@ def download_10y_history(item):
 
     for attempt in range(4):
         try:
-            res = requests.get(f"{MFAPI_BASE}{code}", headers=HEADERS, timeout=20)
-            if res.status_code == 200:
-                raw = res.json().get("data", [])
+            txt = http_get_text(f"{MFAPI_BASE}{code}", timeout=20)
+            if txt:
+                raw = json.loads(txt).get("data", [])
                 series = []
                 for row in reversed(raw):
                     try:
