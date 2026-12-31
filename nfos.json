@@ -1,16 +1,6 @@
 {
-  "updatedAt": "30 Dec 2026 02:38 AM",
+  "updatedAt": "31 Dec 2026 02:37 AM",
   "nfos": [
-    {
-      "amc": "quant Mutual Fund",
-      "name": "Quant Money Market Fund",
-      "category": "Debt Scheme",
-      "openDate": "16 Dec 2026",
-      "closeDate": "30 Dec 2026",
-      "allotmentDate": "06 Jan 2027",
-      "minInvest": "₹500 / ₹5,000",
-      "status": "● Live NFO"
-    },
     {
       "amc": "Motilal Oswal Mutual Fund",
       "name": "Motilal Oswal Nifty Energy Index Fund",
