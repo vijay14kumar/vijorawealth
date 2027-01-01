@@ -3,393 +3,1939 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vijora Wealth | Live Mutual Fund NAV, NFO, NCD & Calculators</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>VIJORA WEALTH — Wealth & Market Intelligence | ARN-148293</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=7" />
+
+  <!-- POPUP MODAL & SIDEBAR DROPDOWN STYLING -->
   <style>
-    .mf-split-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 24px; align-items: center; padding: 20px 0; }
-    @media (max-width: 860px) { .mf-split-grid { grid-template-columns: 1fr; } }
-    .nav-label { display: block; font-size: 0.9rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
-    .nav-hero-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .big-nav-price { font-size: 2.5rem; font-weight: 800; color: var(--navy-dark); line-height: 1.1; }
-    .nav-change-pill { background: #dcfce7; color: #166534; font-size: 0.85rem; font-weight: 700; padding: 4px 10px; border-radius: 8px; }
-    .nav-change-pill.neg { background: #fee2e2; color: #b91c1c; }
-    .nav-as-of { font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; }
-    .nav-mini-meta { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #cbd5e1; font-size: 0.82rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px; }
-    .nav-mini-meta strong { color: var(--navy-dark); }
-    .mf-chart-right .range-btn { padding: 4px 10px; font-size: 0.76rem; border-radius: 6px; }
-    .mf-chart-right .range-btn.active { background: linear-gradient(135deg, #f3d97c 0%, var(--gold-accent) 100%); color: var(--navy-dark); border-color: var(--gold-accent); font-weight: 800; }
-    .trailing-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 18px; margin-top: 8px; }
-    .trailing-box h4 { font-size: 0.98rem; color: var(--navy-dark); margin-bottom: 12px; }
-    .trailing-box h4 span { font-size: 0.78rem; color: var(--text-muted); font-weight: 500; }
-    .trailing-pill { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .trailing-pill span { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
-    .trailing-pill strong { font-size: 0.96rem; color: var(--emerald); font-weight: 800; }
-    .header-action-group { display: flex; gap: 10px; flex-wrap: wrap; }
-    .wa-btn-flex { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-    .vw-modal-backdrop { position: fixed; inset: 0; background: rgba(10, 25, 47, 0.75); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .vw-modal-box { background: #ffffff; width: 100%; max-width: 500px; border-radius: 16px; overflow: hidden; border: 2px solid var(--gold-accent); box-shadow: 0 20px 45px rgba(0, 0, 0, 0.32); }
-    .vw-modal-header { padding: 14px 18px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
-    .vw-modal-body { padding: 16px 18px; }
-    .vw-modal-footer { padding: 14px 18px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; gap: 10px; flex-wrap: wrap; }
+    /* Auth & Profile Modals */
+    #view-client-auth.auth-modal-overlay,
+    #view-client-profile.auth-modal-overlay {
+      display: none !important;
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 31, 58, 0.65);
+      backdrop-filter: blur(3px);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #view-client-auth.auth-modal-overlay.active,
+    #view-client-profile.auth-modal-overlay.active {
+      display: flex !important;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      background: #FFFFFF;
+      border: 1px solid #E5E7EB;
+      border-top: 4px solid #C89B3C;
+      border-radius: 12px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .auth-modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #0B1F3A;
+      padding: 6px 12px;
+      border-radius: 6px;
+      color: #FFF;
+    }
+    .monogram-w { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: #C89B3C; }
+    .modal-brand strong { display: block; font-size: 12px; color: #C89B3C; }
+    .modal-brand small { display: block; font-size: 7px; color: #CBD5E1; }
+    .modal-close-btn { background: #F3F4F6; border: none; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; }
+    .auth-tabs { display: flex; border-bottom: 1px solid #E5E7EB; margin-bottom: 18px; gap: 8px; }
+    .auth-tab { flex: 1; background: transparent; border: none; border-bottom: 2.5px solid transparent; padding: 9px 6px; font-size: 13px; font-weight: 600; color: #6B7280; cursor: pointer; }
+    .auth-tab.active { color: #111827; border-bottom-color: #C89B3C; }
+    .auth-form h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .auth-subtitle { font-size: 12px; color: #6B7280; margin-bottom: 16px; }
+    .form-group { margin-bottom: 13px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+    .form-group input, .form-group select { width: 100%; padding: 9px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; }
+    .form-row-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .inline-action-row { display: flex; gap: 8px; }
+    .password-input-wrap { position: relative; display: flex; align-items: center; }
+    .toggle-pass-btn { position: absolute; right: 8px; background: #F3F4F6; border: 1px solid #D1D5DB; border-radius: 4px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .btn-navy { background: #0B1F3A; color: #FFF; border: none; border-radius: 6px; padding: 10px 16px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .btn-gold { background: #C89B3C; color: #111827; border: none; border-radius: 6px; padding: 9px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .auth-footer-note { text-align: center; font-size: 11px; color: #6B7280; margin-top: 14px; }
+
+    /* Sidebar Dropdown Hierarchy Styling */
+    .sidebar-nav .nav-group {
+      display: flex;
+      flex-direction: column;
+    }
+    .sidebar-nav .nav-parent-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .sidebar-nav .nav-parent-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sidebar-nav .caret-arrow {
+      font-size: 11px;
+      transition: transform 0.2s ease;
+      opacity: 0.8;
+    }
+    .sidebar-nav .nav-group.open .caret-arrow {
+      transform: rotate(180deg);
+    }
+    .sidebar-nav .nav-submenu {
+      display: none;
+      flex-direction: column;
+      background: rgba(6, 18, 36, 0.45);
+      border-left: 2px solid #C89B3C;
+      margin: 2px 10px 6px 22px;
+      padding: 4px 0;
+      border-radius: 0 6px 6px 0;
+    }
+    .sidebar-nav .nav-group.open .nav-submenu {
+      display: flex;
+    }
+    .sidebar-nav .nav-submenu a {
+      padding: 7px 12px !important;
+      font-size: 12px !important;
+      color: #CBD5E1 !important;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sidebar-nav .nav-submenu a:hover,
+    .sidebar-nav .nav-submenu a.active {
+      color: #C89B3C !important;
+      background: rgba(200, 155, 60, 0.12) !important;
+    }
   </style>
 </head>
 <body>
 
-  <header class="vw-navbar">
-    <div class="vw-container nav-flex">
-      <div class="brand-box" onclick="switchSection('home')" style="cursor:pointer;">
-        <svg class="brand-svg-logo" xmlns="http://w3.org" viewBox="0 0 88 94" width="48" height="52">
-          <defs>
-            <linearGradient id="vwShieldGold" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#F7E488"/>
-              <stop offset="50%" stop-color="#D4AF37"/>
-              <stop offset="100%" stop-color="#9E6F14"/>
-            </linearGradient>
-          </defs>
-          <path d="M12,14 Q44,6 76,14 L76,46 C76,66 60,79 44,87 C28,79 12,66 12,46 Z" fill="#0A192F" stroke="url(#vwShieldGold)" stroke-width="3.2"/>
-          <path d="M18,19 Q44,12 70,19 L70,45 C70,62 56,73 44,80 C32,73 18,62 18,45 Z" fill="none" stroke="url(#vwShieldGold)" stroke-width="1" opacity="0.65"/>
-          <path d="M22,31 L34,62 L44,35 L54,62 L66,31" fill="none" stroke="url(#vwShieldGold)" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M29,31 L39,55 L44,42 L49,55 L59,31" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
-        </svg>
-        <div>
-          <div class="brand-title">VIJORA WEALTH</div>
-          <span class="brand-tagline">YOUR WEALTH, OUR COMMITMENT</span>
+  <!-- CLIENT LOGIN & OTP SIGN UP POPUP MODAL -->
+  <div id="view-client-auth" class="auth-modal-overlay">
+    <div class="auth-card">
+      <div class="auth-modal-top">
+        <div class="modal-brand">
+          <span class="monogram-w">W</span>
+          <div>
+            <strong>VIJORA WEALTH</strong>
+            <small>YOUR WEALTH, OUR COMMITMENT</small>
+          </div>
         </div>
+        <button type="button" class="modal-close-btn" onclick="document.getElementById('view-client-auth').classList.remove('active')">✕</button>
       </div>
 
-      <nav class="nav-links" aria-label="Primary Navigation">
-        <button type="button" id="tab-home" class="nav-btn active" onclick="switchSection('home')">Home</button>
-        <button type="button" id="tab-mf" class="nav-btn" onclick="switchSection('mf')">Live MF NAV</button>
-        <button type="button" id="tab-nfo" class="nav-btn" onclick="switchSection('nfo')">Latest NFO</button>
-        <button type="button" id="tab-ncd" class="nav-btn" onclick="switchSection('ncd')">High-Yield NCD</button>
-        <button type="button" id="tab-calc" class="nav-btn" onclick="switchSection('calc')">Calculators</button>
-      </nav>
+      <div class="auth-tabs">
+        <button type="button" id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">🔒 Client Login</button>
+        <button type="button" id="tab-signup" class="auth-tab" onclick="switchAuthTab('signup')">✨ New Client Registration</button>
+      </div>
+
+      <!-- 1. LOGIN FORM -->
+      <form id="login-form" class="auth-form" onsubmit="handleClientLogin(event)">
+        <h2>Welcome Back, Investor</h2>
+        <p class="auth-subtitle">Login with your registered Email ID & Password</p>
+
+        <div class="form-group">
+          <label>Registered Email ID</label>
+          <input type="email" id="login-id" placeholder="client@example.com" required />
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label>Password</label>
+            <a href="#" onclick="handleForgotPassword(event)" style="font-size:11.5px; color:#8A6D1B; text-decoration:none; font-weight:600;">Forgot Password?</a>
+          </div>
+          <div class="password-input-wrap">
+            <input type="password" id="login-password" placeholder="Enter password" required />
+            <button type="button" class="toggle-pass-btn" onclick="const i=document.getElementById('login-password'); i.type=i.type==='password'?'text':'password'; this.textContent=i.type==='password'?'Show':'Hide';">Show</button>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-login-submit" class="btn-navy full-btn">Login to Dashboard →</button>
+        <p class="auth-footer-note">256-Bit Encrypted Client Portal • Vijora Wealth</p>
+      </form>
+
+      <!-- 2. SIGN UP FORM -->
+      <form id="signup-form" class="auth-form" style="display:none;" onsubmit="handleFinalRegistration(event)">
+        <h2>New Investor Registration</h2>
+        <p class="auth-subtitle">PAN verification & Email OTP required to create account</p>
+
+        <div class="form-group">
+          <label>Full Name (As per PAN)</label>
+          <input type="text" id="signup-name" placeholder="Enter full name" required />
+        </div>
+
+        <div class="form-row-dual">
+          <div class="form-group">
+            <label>PAN Card Number (Unique ID)</label>
+            <input type="text" id="signup-pan" placeholder="ABCDE1234F" maxlength="10" style="text-transform:uppercase;" required />
+          </div>
+          <div class="form-group">
+            <label>Mobile Number (WhatsApp)</label>
+            <input type="tel" id="signup-phone" placeholder="10-digit mobile" maxlength="10" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Email Address (For OTP Verification)</label>
+          <div class="inline-action-row">
+            <input type="email" id="signup-email" placeholder="investor@example.com" required />
+            <button type="button" id="btn-send-otp" class="btn-gold" onclick="sendEmailOTP()">Send OTP</button>
+          </div>
+        </div>
+
+        <div id="otp-verify-box" class="form-group" style="display:none;">
+          <label>Enter 6-Digit Email OTP</label>
+          <div class="inline-action-row">
+            <input type="text" id="signup-otp" placeholder="6-digit OTP" maxlength="6" />
+            <button type="button" class="btn-navy" onclick="verifyEmailOTP()">Verify OTP</button>
+          </div>
+          <small id="otp-status-msg" style="display:block; margin-top:5px; font-weight:600;"></small>
+        </div>
+
+        <div class="form-group">
+          <label>Create Password</label>
+          <div class="password-input-wrap">
+            <input type="password" id="signup-password" placeholder="Min 6 characters" minlength="6" required />
+            <button type="button" class="toggle-pass-btn" onclick="const i=document.getElementById('signup-password'); i.type=i.type==='password'?'text':'password'; this.textContent=i.type==='password'?'Show':'Hide';">Show</button>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-create-account" class="btn-navy full-btn" disabled style="opacity:0.55; cursor:not-allowed;">
+          Verify Email OTP to Enable Sign Up
+        </button>
+      </form>
     </div>
-  </header>
+  </div>
 
-  <main class="vw-container main-dashboard">
+  <!-- MAIN APP LAYOUT -->
+  <div class="portal-layout">
+    
+    <!-- LEFT ROYAL NAVY SIDEBAR -->
+    <aside class="left-sidebar" id="leftSidebar">
+      <div class="sidebar-top">
+        <!-- Brand Header -->
+        <a href="#" class="brand-centered" data-nav="dashboard">
+          <img src="logo.png" alt="Vijora Wealth" class="sidebar-logo-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="w-monogram-fallback" style="display:none;">W</div>
+          <h1>VIJORA WEALTH</h1>
+          <span>YOUR WEALTH, OUR COMMITMENT</span>
+        </a>
 
-    <section id="section-home" class="tab-section">
-      <div class="hero-banner">
-        <div class="hero-content">
-          <span class="hero-pill">★ PREMIUM WEALTH MANAGEMENT • ARN-12345</span>
-          <h1>Build Long-Term Wealth with Confidence</h1>
-          <p>Mutual Funds • Latest NFOs • High-Yield Corporate NCDs • Smart Financial Planners</p>
-          <div class="hero-cta-group">
-            <button type="button" class="hero-btn-gold" onclick="switchSection('mf')">Explore Live MF NAV →</button>
-            <button type="button" class="hero-btn-outline" onclick="switchSection('nfo')">View Latest NFOs</button>
+        <!-- HIERARCHICAL NAVIGATION MENU -->
+        <nav class="sidebar-nav" id="mainNav">
+          
+  <!-- 1. Dashboard -->
+                <!-- 1. Dashboard -->
+          <a href="#" class="active" data-nav="dashboard">
+            <span class="nav-ico">⊞</span> Dashboard
+          </a>
+
+          <!-- 2. Mutual Funds -->
+          <div class="nav-group">
+            <a href="#" class="nav-parent-toggle" onclick="toggleSidebarGroup(event, this)">
+              <span class="nav-parent-left"><span class="nav-ico">∿</span> Mutual Funds</span>
+              <span class="caret-arrow">▾</span>
+            </a>
+            <div class="nav-submenu">
+              <a href="#" data-nav="mutual-funds">• Live MF NAV</a>
+              <a href="#" data-nav="compare-funds" onclick="openVwCompareSection(event)">• Compare Funds</a>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <div class="home-cards-grid">
-        <div class="home-feature-card" onclick="switchSection('mf')">
-          <span class="badge-live">● LIVE AMFI NAV</span>
-          <h3>Live Mutual Fund NAVs</h3>
-          <p class="feature-highlight">All India Schemes Tracked</p>
-          <p class="feature-desc">Real-time NAV updates, trailing CAGR returns, interactive charts &amp; instant client JPG report cards.</p>
-          <span class="feature-link">Check Live NAV →</span>
-        </div>
-
-        <div class="home-feature-card" onclick="switchSection('nfo')">
-          <span class="badge-nfo">● OPEN &amp; UPCOMING</span>
-          <h3>Latest NFOs</h3>
-          <p class="feature-highlight" id="home-nfo-count">Active New Fund Offers</p>
-          <p class="feature-desc">Invest at initial ₹10 NAV. Download or share all active NFOs in a single branded JPG poster.</p>
-          <span class="feature-link">View &amp; Download NFOs →</span>
-        </div>
-
-        <div class="home-feature-card" onclick="switchSection('ncd')">
-          <span class="badge-ncd">● FIXED INCOME</span>
-          <h3>High-Yield NCDs</h3>
-          <p class="feature-highlight">Attractive Fixed Coupons</p>
-          <p class="feature-desc">Explore rated secured corporate bonds &amp; download or share all active NCDs in a single JPG poster.</p>
-          <span class="feature-link">Explore NCDs →</span>
-        </div>
-
-        <div class="home-feature-card" onclick="switchSection('calc')">
-          <span class="badge-live">● WEALTH PLANNER</span>
-          <h3>SIP &amp; Lumpsum Calculators</h3>
-          <p class="feature-highlight">Smart Goal Projection</p>
-          <p class="feature-desc">Calculate future wealth with monthly SIP or Lumpsum investment &amp; share plans as JPG on WhatsApp.</p>
-          <span class="feature-link">Start Planning →</span>
-        </div>
-      </div>
-
-      <div class="trust-strip">
-        <span><strong>AMFI Registered Mutual Fund Distributor (ARN-12345)</strong></span>
-        <span>✓ 100% Transparent Advisory</span>
-        <span>📞 +91 96088 88804</span>
-        <span>✉ support@vijorawealth.com</span>
-      </div>
-    </section>
-
-    <section id="section-mf" class="tab-section" style="display:none;">
-      <div class="glass-panel" style="margin-bottom: 20px;">
-        <div class="section-header" style="margin-bottom: 14px; padding-bottom: 10px;">
-          <div>
-            <span class="badge-live">● LIVE AMFI DATA</span>
-            <h2>Mutual Fund Live Explorer</h2>
+          <!-- 3. New Offerings -->
+          <div class="nav-group">
+            <a href="#" class="nav-parent-toggle" onclick="toggleSidebarGroup(event, this)">
+              <span class="nav-parent-left"><span class="nav-ico">🏛</span> New Offerings</span>
+              <span class="caret-arrow">▾</span>
+            </a>
+            <div class="nav-submenu">
+              <a href="#" data-nav="nfo">• Latest NFO</a>
+              <a href="#" data-nav="ncd">• High-Yield NCD</a>
+              <a href="#" data-nav="sif">• SIF (Min ₹10L)</a>
+            </div>
           </div>
-          <p id="search-status" class="sub-text">⚡ Instant Search Ready! Type the fund name.</p>
-        </div>
 
-        <div class="search-wrapper">
-          <input type="text" id="fund-search" class="vw-search-input" placeholder="🔍 Search any Mutual Fund (e.g., Mirae Asset Multicap, HDFC Manufacturing, SBI Energy)..." autocomplete="off" />
-          <div id="search-results" class="search-dropdown"></div>
-        </div>
+          <!-- 4. Planning Tools -->
+          <div class="nav-group">
+            <a href="#" class="nav-parent-toggle" onclick="toggleSidebarGroup(event, this)">
+              <span class="nav-parent-left"><span class="nav-ico">🧮</span> Planning Tools</span>
+              <span class="caret-arrow">▾</span>
+            </a>
+            <div class="nav-submenu">
+              <a href="#" data-nav="calculators">• Calculators</a>
+            </div>
+          </div>
 
-        <div class="quick-chips" style="margin-bottom: 0;">
-          <button type="button" class="chip-btn" onclick="selectQuickFund('151812')">Mirae Asset Multicap</button>
-          <button type="button" class="chip-btn" onclick="selectQuickFund('152602')">HDFC Manufacturing</button>
-          <button type="button" class="chip-btn" onclick="selectQuickFund('152460')">Kotak Technology</button>
-          <button type="button" class="chip-btn" onclick="selectQuickFund('152418')">SBI Energy Opportunities</button>
-          <button type="button" class="chip-btn" onclick="selectQuickFund('152027')">HSBC Consumption</button>
-        </div>
+          <!-- 5. Advisor Admin (Sirf Admin Login par dikhega) -->
+          <div class="nav-group hidden-form" id="adminNavMenuLink">
+            <a href="#" class="nav-parent-toggle admin-nav-highlight" onclick="toggleSidebarGroup(event, this)">
+              <span class="nav-parent-left"><span class="nav-ico">👑</span> Advisor Admin</span>
+              <span class="caret-arrow">▾</span>
+            </a>
+            <div class="nav-submenu">
+              <a href="#" data-nav="advisor-admin" onclick="if(typeof loadAllClientsForAdmin==='function') loadAllClientsForAdmin();">• All Clients</a>
+            </div>
+          </div>
+
+          <!-- 6. BSE StAR MF (Advisor Admin ke niche — Sirf Admin Login par dikhega) -->
+          <div class="nav-group hidden-form admin-only-menu" style="display:none;">
+            <a href="#" class="nav-parent-toggle" onclick="toggleSidebarGroup(event, this)">
+              <span class="nav-parent-left"><span class="nav-ico">🏦</span> BSE StAR MF</span>
+              <span class="caret-arrow">▾</span>
+            </a>
+            <div class="nav-submenu">
+              <a href="#" data-nav="bse-star" data-bse-tab="new-kyc">• New KYC</a>
+              <a href="#" data-nav="bse-star" data-bse-tab="profile-list">• Profile List</a>
+              <a href="#" data-nav="bse-star" data-bse-tab="mandate-list">• Mandate List</a>
+              <a href="#" data-nav="bse-star" data-bse-tab="my-orders">• My Orders</a>
+              <a href="#" data-nav="bse-star" data-bse-tab="kyc-status">• KYC Status</a>
+            </div>
+          </div>
+
+          <!-- 7. Reports (Advisor Admin ke niche — Sirf Admin Login par dikhega) -->
+          <div class="nav-group hidden-form admin-only-menu" style="display:none;">
+            <a href="#" class="nav-parent-toggle" onclick="toggleSidebarGroup(event, this)">
+              <span class="nav-parent-left"><span class="nav-ico">📊</span> Reports</span>
+              <span class="caret-arrow">▾</span>
+            </a>
+            <div class="nav-submenu">
+              <a href="#" data-nav="reports" data-rep-tab="my-sips">• My SIP’s</a>
+              <a href="#" data-nav="reports" data-rep-tab="my-folios">• My Folios</a>
+              <a href="#" data-nav="reports" data-rep-tab="profit-loss">• Profit &amp; Loss</a>
+              <a href="#" data-nav="reports" data-rep-tab="portfolio-summary">• Portfolio Summary</a>
+            </div>
+          </div>
+
+          <script>
+            // Advisor Admin ke dikhte hi BSE StAR MF aur Reports ko automatic show/hide karein
+            (function syncAdminOnlySidebarMenus() {
+              function updateAdminMenus() {
+                const adminLink = document.getElementById("adminNavMenuLink");
+                if (!adminLink) return;
+                const isAdminVisible = !adminLink.classList.contains("hidden-form") && adminLink.style.display !== "none";
+                document.querySelectorAll(".admin-only-menu").forEach(menu => {
+                  if (isAdminVisible) {
+                    menu.classList.remove("hidden-form");
+                    menu.style.display = "block";
+                  } else {
+                    menu.classList.add("hidden-form");
+                    menu.style.display = "none";
+                  }
+                });
+              }
+              updateAdminMenus();
+              const adminNode = document.getElementById("adminNavMenuLink");
+              if (adminNode) {
+                new MutationObserver(updateAdminMenus).observe(adminNode, { attributes: true, attributeFilter: ["class", "style"] });
+              }
+              setInterval(updateAdminMenus, 800);
+            })();
+          </script>
+  
+          
+        </nav>
       </div>
 
-      <div id="scheme-report-area" class="glass-panel" style="display:none;">
-        <div class="report-top" style="border-bottom: 1px solid var(--border-color); padding-bottom: 16px;">
-          <div>
-            <h3 id="scheme-name" class="scheme-heading">Loading scheme...</h3>
-            <p id="scheme-meta" class="scheme-sub">Category · Fund House · Scheme Code</p>
-          </div>
-          <div class="report-actions">
-            <button type="button" id="download-jpg-btn" class="action-btn-gold">⬇ Download Report (JPG)</button>
-            <button type="button" id="whatsapp-share-btn" class="action-btn-green wa-btn-flex">
-              <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
-              Share Report (JPG)
+      <!-- Bottom ARN Badge in Sidebar -->
+      <div class="sidebar-bottom-arn">
+        ARN-148293 | AMFI Registered<br />Mutual Fund Distributor
+      </div>
+    </aside>
+
+    <!-- RIGHT WORKSPACE AREA -->
+    <div class="workspace-main">
+      
+      <!-- TOP BAR -->
+      <header class="top-header">
+        <div class="header-left-stack">
+         <div class="breadcrumb-row">
+            <button type="button" class="mobile-menu-btn" onclick="document.getElementById('leftSidebar').classList.toggle('open')">☰</button>
+            <a href="#dashboard" onclick="event.preventDefault(); const dashBtn = Array.from(document.querySelectorAll('#leftSidebar a, #leftSidebar button, #leftSidebar div, #leftSidebar li')).find(el => el.textContent.trim().endsWith('Dashboard')); if (dashBtn) dashBtn.click(); window.scrollTo({ top: 0, behavior: 'smooth' });" style="text-decoration:none; color:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+            <span class="crumb-muted">Dashboard</span> <span class="crumb-sep">/</span> <strong id="topPageCrumb">Overview</strong></a>
+        </div>
+
+
+        </div>
+
+        <div class="header-right-actions">
+          <!-- Client Login Button + Dropdown Menu -->
+          <div class="client-menu-wrapper">
+            <button type="button" class="btn-client-login-dark" id="vwLoginTrigger" onclick="if(!localStorage.getItem('vw_logged_user')){ var m=document.getElementById('view-client-auth'); m.style.display='flex'; m.classList.add('active'); } else { handleHeaderAuthClick(event); }">
+              🔒 Client Login
             </button>
+
+            <div id="clientDropdownMenu" class="client-dropdown-menu hidden-form">
+              <button type="button" class="dropdown-item" onclick="openProfileModal(); closeClientDropdown();">
+                <span>👤</span> My Profile
+              </button>
+              <div class="dropdown-divider"></div>
+              <button type="button" class="dropdown-item logout-item" onclick="closeClientDropdown(); logoutClient();">
+                <span>🚪</span> Logout
+              </button>
+            </div>
           </div>
+
+          <button type="button" class="icon-circle-btn" title="Notifications" onclick="openWhatsApp('Hello Vijora Wealth, please share latest NFO & market updates.')">🔔</button>
+          
+          <button type="button" class="icon-circle-btn profile-avatar-btn" id="headerProfileBtn" title="My Investor Profile" onclick="openProfileModal()">
+            <img id="headerProfileImg" src="" alt="Profile" class="hidden-form" />
+            <span id="headerProfileFallback">👤</span>
+          </button>
         </div>
+      </header>
 
-        <div class="mf-split-grid">
-          <div class="mf-nav-left">
-            <span class="nav-label">Latest NAV</span>
-            <div class="nav-hero-row">
-              <strong id="latest-nav" class="big-nav-price">—</strong>
-              <span id="daily-change-pill" class="nav-change-pill">—</span>
-            </div>
-            <p id="nav-date" class="nav-as-of">As of —</p>
-            <div class="nav-mini-meta">
-              <span>52W Low/High: <strong id="week-52-range">—</strong></span>
-              <span>•</span>
-              <span>Since Inception: <strong id="return-max">—</strong> (<small id="inception-date">—</small>)</span>
+      <!-- ==================== 1. DASHBOARD VIEW ==================== -->
+      <main id="view-dashboard" class="page-view active">
+        <div class="content-wrap">
+
+          <!-- CLIENT NAME CENTERED AT TOP OF DASHBOARD (Visible after Login) -->
+          <div id="centerClientWelcome" style="display:none; text-align:center; background:#FBF8F1; border:1px solid #EADDC4; padding:10px 18px; border-radius:8px; margin-bottom:16px;">
+            <span style="font-size:12.5px; color:#6B7280;">Welcome back,</span>
+            <strong id="centerClientNameText" style="font-size:16px; color:#0B1F3A; margin-left:6px; letter-spacing:0.5px;"></strong>
+          </div>
+
+          <!-- ABOUT VIJORA WEALTH HERO CARD -->
+          <div class="about-hero-card">
+            <span class="about-pill">About Vijora Wealth</span>
+            <h1 class="serif-hero-title">Disciplined Wealth Creation &amp; Transparent Mutual Fund Advisory</h1>
+            <p class="hero-subtext">
+              Empowering your financial journey with disciplined, goal-based mutual fund investing and transparent wealth guidance.
+            </p>
+            <div class="hero-cta-group">
+              <button type="button" class="btn-navy-solid" data-nav="calculators">Explore Advisory Services</button>
+              <button type="button" class="btn-white-outline btn-live-glow" onclick="document.querySelectorAll('#leftSidebar a, #leftSidebar button, #leftSidebar li, nav a, nav button').forEach(el => { if(el.textContent.toLowerCase().includes('live mf nav')) el.click(); });">
+                <span class="live-dot"></span> View Live NAV
+              </button>
+
             </div>
           </div>
 
-          <div class="mf-chart-right">
-            <div class="chart-header">
-              <span id="chart-range-label">NAV Growth (1Y)</span>
-              <div class="range-btns">
-                <button type="button" class="range-btn" data-range="1M">1M</button>
-                <button type="button" class="range-btn" data-range="3M">3M</button>
-                <button type="button" class="range-btn" data-range="6M">6M</button>
-                <button type="button" class="range-btn active" data-range="1Y">1Y</button>
-                <button type="button" class="range-btn" data-range="3Y">3Y</button>
-                <button type="button" class="range-btn" data-range="5Y">5Y</button>
-                <button type="button" class="range-btn" data-range="MAX">MAX</button>
+          <!-- THREE FEATURE CARDS -->
+          <div class="three-cards-grid">
+            <div style="grid-column: 1 / -1; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px;">
+              <div class="service-box-card" data-nav="calculators" data-calc-jump="sip">
+              <div class="gold-line-icon">🎯</div>
+              <h3>Goal-Based SIPs</h3>
+              <p>Plan your retirement, children's education, or wealth goals with systematic, disciplined investing.</p>
+            </div>
+
+            <div class="service-box-card" data-nav="reports" data-rep-tab="portfolio-summary">
+              <div class="gold-line-icon">💼</div>
+              <h3>Portfolio Tracking</h3>
+              <p>Consolidated, transparent view of your mutual fund investments and historical performance.</p>
+            </div>
+
+            <div class="service-box-card" data-nav="nfo" style="cursor:pointer;" onclick="const sideItems = Array.from(document.querySelectorAll('#leftSidebar a, #leftSidebar button, #leftSidebar li, #leftSidebar span, #leftSidebar div')); const nfoBtn = sideItems.find(el => el.children.length === 0 && el.textContent.toLowerCase().includes('latest nfo')); if (nfoBtn) nfoBtn.click();">
+              <div class="gold-line-icon">🏛️</div>
+              <h3>Latest NFO Access</h3>
+              <p>Stay updated on upcoming Mutual Fund New Fund Offers (NFOs) at ₹10 offer price.</p>
+            </div>
+
+            <div class="service-box-card" data-nav="ncd" style="cursor:pointer;" onclick="const sideItems = Array.from(document.querySelectorAll('#leftSidebar a, #leftSidebar button, #leftSidebar li, #leftSidebar span, #leftSidebar div')); const ncdBtn = sideItems.find(el => el.children.length === 0 && el.textContent.toLowerCase().includes('high-yield ncd')); if (ncdBtn) ncdBtn.click();">
+              <div class="gold-line-icon">📜</div>
+              <h3>High-Yield NCD Access</h3>
+              <p>Explore AAA/AA+ rated secured corporate bonds and fixed-income NCDs.</p>
+            </div>
+
+
+          </div>
+
+          <!-- HOW IT WORKS — 3 STEPS CARD -->
+          <div class="process-container-card" style="grid-column: 1 / -1; width: 100%;">
+            <div class="process-label">How It Works — The Wealth Advisory Process</div>
+            <div class="process-three-cols">
+              <div class="process-step-box">
+                <strong>01. Financial Profiling</strong>
+                <span>Assess goals, risk tolerance &amp; investment horizon</span>
+              </div>
+              <div class="process-step-box">
+                <strong>02. Paperless Execution</strong>
+                <span>Instant digital onboarding and automated SIP setup</span>
+              </div>
+              <div class="process-step-box">
+                <strong>03. Live Portfolio Review</strong>
+                <span>Real-time tracking, periodic rebalancing &amp; transparent reports</span>
               </div>
             </div>
-            <div id="svg-chart-box" class="canvas-holder" style="height: 190px;"></div>
           </div>
-        </div>
 
-        <div class="trailing-box">
-          <h4>Performance Trailing Returns <span>• CAGR for &gt;1 Year</span></h4>
-          <div class="metrics-6-grid">
-            <div class="trailing-pill"><span>1M Return</span><strong id="ret-1m">—</strong></div>
-            <div class="trailing-pill"><span>3M Return</span><strong id="ret-3m">—</strong></div>
-            <div class="trailing-pill"><span>6M Return</span><strong id="ret-6m">—</strong></div>
-            <div class="trailing-pill"><span>1Y Return</span><strong id="ret-1y">—</strong></div>
-            <div class="trailing-pill"><span>3Y Return (CAGR)</span><strong id="ret-3y">—</strong></div>
-            <div class="trailing-pill"><span>5Y Return (CAGR)</span><strong id="ret-5y">—</strong></div>
-          </div>
-        </div>
-
-        <div class="sub-block">
-          <h4>If You Invested ₹1,00,000 (Lumpsum Value Today)</h4>
-          <div class="metrics-3-grid">
-            <div class="stat-box"><span>1 Year Ago (₹1,00,000)</span><strong id="lump-1y">—</strong></div>
-            <div class="stat-box"><span>3 Years Ago (₹1,00,000)</span><strong id="lump-3y">—</strong></div>
-            <div class="stat-box"><span>5 Years Ago (₹1,00,000)</span><strong id="lump-5y">—</strong></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="section-nfo" class="glass-panel tab-section" style="display:none;">
-      <div class="section-header">
-        <div>
-          <span class="badge-nfo">● NEW FUND OFFERS</span>
-          <h2>Latest New Fund Offers (NFO)</h2>
-          <p class="sub-text" style="margin-top:4px;">Invest in new mutual funds at an initial NAV of ₹10</p>
-        </div>
-        <div class="header-action-group">
-          <button type="button" id="download-all-nfo-btn" class="action-btn-gold" onclick="downloadAllNfoPoster(false)">
-            ⬇ Download All NFOs (JPG)
-          </button>
-          <button type="button" id="share-all-nfo-btn" class="action-btn-green wa-btn-flex" onclick="downloadAllNfoPoster(true)">
-            <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
-            Share NFO Poster (JPG)
-          </button>
-        </div>
-      </div>
-
-      <div id="nfo-grid" class="opportunities-grid"></div>
-    </section>
-
-    <section id="section-ncd" class="glass-panel tab-section" style="display:none;">
-      <div class="section-header">
-        <div>
-          <span class="badge-ncd">● FIXED INCOME • BONDS</span>
-          <h2>High-Yield Corporate NCD Issues</h2>
-          <p class="sub-text" style="margin-top:4px;">Corporate Bonds with Fixed Coupon Rates &amp; Fixed Tenure</p>
-        </div>
-        <div class="header-action-group">
-          <button type="button" id="download-all-ncd-btn" class="action-btn-gold" onclick="downloadAllNcdPoster(false)">
-            ⬇ Download All NCDs (JPG)
-          </button>
-          <button type="button" id="share-all-ncd-btn" class="action-btn-green wa-btn-flex" onclick="downloadAllNcdPoster(true)">
-            <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
-            Share NCD Poster (JPG)
-          </button>
-        </div>
-      </div>
-
-      <div id="ncd-grid" class="opportunities-grid"></div>
-    </section>
-
-    <section id="section-calc" class="glass-panel tab-section" style="display:none;">
-      <div class="section-header">
-        <div>
-          <span class="badge-live">● FINANCIAL PLANNER</span>
-          <h2>SIP &amp; Lumpsum Wealth Calculator</h2>
-        </div>
-        <div class="calc-mode-tabs">
-          <button type="button" id="mode-sip" class="range-btn active" onclick="setCalcMode('sip')">Monthly SIP</button>
-          <button type="button" id="mode-lumpsum" class="range-btn" onclick="setCalcMode('lumpsum')">One-Time Lumpsum</button>
-        </div>
-      </div>
-
-      <div class="calc-grid">
-        <div class="calc-inputs">
-          <div class="calc-field">
-            <div class="calc-label-row">
-              <label id="calc-amount-label">Monthly SIP Amount</label>
-              <strong id="calc-amount-display">₹10,000</strong>
+          <!-- DARK NAVY CTA BANNER WITH GOLD BUTTON -->
+<div class="bottom-navy-cta" style="grid-column: 1 / -1; width: 100%; max-width: 100%; box-sizing: border-box; background: linear-gradient(135deg, #0b192c 0%, #132a46 100%); border-radius: 12px; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid rgba(212, 175, 55, 0.5);">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex: 1 1 220px; min-width: 0;">
+              <h3 style="margin: 0; font-size: 13.5px; font-weight: 700; color: #ffffff; line-height: 1.35; white-space: normal;">Start Your Wealth Journey with ₹500/month SIP</h3>
+              <span style="font-size: 12px; color: #cbd5e1; line-height: 1.35; white-space: normal;">• 100% Digital &amp; Paperless KYC Setup</span>
             </div>
-            <input type="range" id="calc-amount" min="500" max="200000" step="500" value="10000" oninput="updateCalculator()" />
-          </div>
-
-          <div class="calc-field">
-            <div class="calc-label-row">
-              <label>Expected Annual Return (%)</label>
-              <strong id="calc-rate-display">12%</strong>
-            </div>
-            <input type="range" id="calc-rate" min="6" max="24" step="0.5" value="12" oninput="updateCalculator()" />
-          </div>
-
-          <div class="calc-field">
-            <div class="calc-label-row">
-              <label>Investment Duration (Years)</label>
-              <strong id="calc-years-display">15 Years</strong>
-            </div>
-            <input type="range" id="calc-years" min="1" max="35" step="1" value="15" oninput="updateCalculator()" />
-          </div>
-        </div>
-
-        <div class="calc-summary-card">
-          <h4>Wealth Projection Summary</h4>
-          <div class="calc-result-row">
-            <span>Total Invested Amount</span>
-            <strong id="calc-invested">₹18,00,000</strong>
-          </div>
-          <div class="calc-result-row">
-            <span>Estimated Wealth Gain</span>
-            <strong id="calc-gain" style="color:#059669;">₹32,45,760</strong>
-          </div>
-          <div class="calc-total-box">
-            <span>TOTAL FUTURE VALUE</span>
-            <strong id="calc-total">₹50,45,760</strong>
-          </div>
-          <div class="header-action-group" style="margin-top:14px;">
-            <button type="button" class="action-btn-gold" style="flex:1;" onclick="exportCalcPoster(false)">
-              ⬇ Download Plan (JPG)
-            </button>
-            <button type="button" class="action-btn-green wa-btn-flex" style="flex:1;" onclick="exportCalcPoster(true)">
-              <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
-              Share Plan (JPG)
+            <button type="button" class="btn-gold-cta" onclick="openWhatsApp('Hello Vijora Wealth, I would like to book a free consultation to start my SIP.')" style="padding: 8px 14px; font-size: 12px; font-weight: 700; border-radius: 8px; white-space: nowrap; cursor: pointer; flex-shrink: 0;">
+              Book a Free Consultation →
             </button>
           </div>
+
+
         </div>
-      </div>
-    </section>
+      </main>
 
-  </main>
+      <!-- ==================== 2. LIVE MF NAV EXPLORER ==================== -->
+      <section id="view-mutual-funds" class="page-view">
+        <div class="content-wrap">
+          <div class="section-head-row">
+            <h2>Mutual Funds Live Explorer</h2>
+            <p>Track live AMFI NAV, performance history, and download client-ready reports • ARN-148293</p>
+          </div>
 
-  <footer class="vw-footer">
-    <div class="vw-container">
-      <p><strong>VIJORA WEALTH</strong> — Your Wealth, Our Commitment | AMFI Registered Mutual Fund Distributor (<strong>ARN-12345</strong>)</p>
-      <p style="margin-top:6px;">📞 +91 96088 88804 &nbsp;|&nbsp; ✉ support@vijorawealth.com &nbsp;|&nbsp; 🌐 www.vijorawealth.com</p>
-      <p style="margin-top:8px; font-size:0.75rem; opacity:0.8;">© 2026 Vijora Wealth. Mutual Fund and NCD investments are subject to market and credit risks. Read all scheme-related documents carefully before investing.</p>
+          <div class="mf-search-wrapper">
+            <div class="mf-search-box">
+              <span>🔍</span>
+              <input type="text" id="mfSearchInput" placeholder="Search any Mutual Fund scheme (e.g. Parag Parikh, HDFC Flexi Cap, SBI Small Cap)..." />
+              <span class="search-status" id="mfSearchStatus">Click to search live AMFI</span>
+            </div>
+            <div class="mf-search-results" id="mfSearchResults"></div>
+          </div>
+
+          <div class="mf-chips" id="mfQuickChips">
+            <button type="button" class="chip active" data-code="122639">Parag Parikh Flexi Cap</button>
+            <button type="button" class="chip" data-code="101762">HDFC Flexi Cap</button>
+            <button type="button" class="chip" data-code="120503">Axis Midcap Fund</button>
+            <button type="button" class="chip" data-code="125497">SBI Small Cap</button>
+            <button type="button" class="chip" data-code="120594">ICICI Prudential Balanced</button>
+            <button type="button" class="chip" data-code="135781">Mirae Asset ELSS Tax Saver</button>
+          </div>
+
+          <div class="mf-explorer-grid">
+            <div class="panel-card">
+              <div class="scheme-header">
+                <h3 id="schemeName">Parag Parikh Flexi Cap Fund - Direct Plan - Growth</h3>
+                <div class="scheme-meta">
+                  <span id="schemeCategory">Equity: Flexi Cap</span>
+                  <span class="meta-star">★ 5-Star Rated</span>
+                  <span>AUM: ₹64,250 Cr</span>
+                  <span>Min SIP: ₹1,000</span>
+                </div>
+              </div>
+
+              <div class="nav-strip">
+                <div>
+                  <span class="nav-strip-label">Latest NAV:</span>
+                  <div class="nav-strip-value-row">
+                    <span class="nav-big" id="schemeNav">₹84.32</span>
+                    <span class="badge-green" id="schemeChange">+₹1.03 (+1.24%)</span>
+                    <span class="nav-date" id="schemeDate">• Live AMFI Feed</span>
+                  </div>
+                </div>
+                <div class="nav-strip-right">
+                  <div>
+                    <span class="nav-strip-label">52-Week High</span>
+                    <div class="nav-52w" id="schemeHigh">₹86.10</div>
+                  </div>
+                  <div>
+                    <span class="nav-strip-label">52-Week Low</span>
+                    <div class="nav-52w" id="schemeLow">₹62.40</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mf-chart-header">
+                <span class="panel-title">NAV Growth Chart</span>
+                <div class="period-tabs" id="navPeriodTabs">
+                  <button type="button" class="period-btn" data-days="30">1M</button>
+                  <button type="button" class="period-btn" data-days="90">3M</button>
+                  <button type="button" class="period-btn" data-days="180">6M</button>
+                  <button type="button" class="period-btn" data-days="365">1Y</button>
+                  <button type="button" class="period-btn active" data-days="1095">3Y</button>
+                  <button type="button" class="period-btn" data-days="1825">5Y</button>
+                  <button type="button" class="period-btn" data-days="9999">MAX</button>
+                </div>
+              </div>
+
+              <div id="mfNavChartContainer" class="svg-chart-wrap"></div>
+
+              <div class="trailing-box">
+                <div class="trailing-title">Trailing Returns</div>
+                <div class="trailing-grid">
+                  <div class="trailing-item"><span>1-Year Return</span><strong class="green" id="ret1Y">+24.5%</strong></div>
+                  <div class="trailing-item"><span>3-Year CAGR</span><strong class="green" id="ret3Y">+19.8%</strong></div>
+                  <div class="trailing-item"><span>5-Year CAGR</span><strong class="green" id="ret5Y">+22.1%</strong></div>
+                  <div class="trailing-item"><span>Since Inception</span><strong class="green" id="retMax">+18.9%</strong></div>
+                  <div class="trailing-bench">
+                    <strong>vs Nifty 500 TRI: +16.2%</strong>
+                    <div class="green">(Outperformed by +3.6%)</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mf-side-col">
+              <div class="panel-card">
+                <div class="panel-header"><span class="panel-title">Fund Overview</span></div>
+                <div class="overview-list">
+                  <div class="overview-row"><span>Fund House</span><strong id="schemeAmc">PPFAS Mutual Fund</strong></div>
+                  <div class="overview-row"><span>Scheme Type</span><strong id="schemeType">Open Ended Schemes</strong></div>
+                  <div class="overview-row"><span>Exit Load</span><strong>2.0% (within 365 days)</strong></div>
+                  <div class="overview-row"><span>Sharpe Ratio</span><strong>1.42 &nbsp; Beta: 0.78</strong></div>
+                </div>
+              </div>
+
+              <div class="mf-actions-stack">
+                <button type="button" class="btn-gold-cta full-btn" onclick="downloadMfReport()">⬇ Download Client Report (JPG)</button>
+                <div class="mf-dual-btns">
+                  <button type="button" class="btn-whatsapp" onclick="shareCurrentSchemeWhatsApp()">💬 Share on WhatsApp</button>
+                  <button type="button" class="btn-navy-solid" onclick="investCurrentSchemeWhatsApp()">Invest in Scheme</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+<!-- ============================================================ -->
+<!-- VIJORA WEALTH: SIDE-BY-SIDE MUTUAL FUND COMPARISON TOOL      -->
+<!-- ============================================================ -->
+<section id="view-compare-funds" class="view-section" style="display:none; background:#ffffff; border:1px solid #e2e8f0; border-radius:18px; padding:22px 20px; margin:20px 0; box-shadow:0 6px 20px rgba(11,25,44,0.05);">
+
+  <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px;">
+    <div>
+      <span style="font-size:11px; font-weight:700; color:#b45309; background:#fef9ec; padding:3px 10px; border-radius:999px; border:1px solid rgba(212,175,55,0.4);">⚖️ HEAD-TO-HEAD COMPARISON</span>
+      <h2 style="margin:6px 0 3px; font-size:18px; font-weight:800; color:#0b192c;">Compare Two Mutual Funds</h2>
+      <p style="margin:0; font-size:12.5px; color:#64748b;">Compare Regular Plan NAV, 1Y / 3Y / 5Y CAGR Returns, Volatility &amp; Exit Load • ARN-148293</p>
     </div>
-  </footer>
+    <button type="button" onclick="shareVwComparisonOnWhatsApp()" style="padding:9px 16px; background:#0f766e; color:#ffffff; border:none; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+      💬 Share Comparison on WhatsApp
+    </button>
+  </div>
 
-  <div id="wa-jpg-modal" class="vw-modal-backdrop" style="display:none;" onclick="if(event.target===this) closeWaModal()">
-    <div class="vw-modal-box">
-      <div class="vw-modal-header">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
-            <circle cx="16" cy="16" r="16" fill="#25D366"/>
-            <path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="white"/>
-          </svg>
-          <div>
-            <h3 style="margin:0; font-size:1.05rem; color:#0a192f;">Share JPG Poster on WhatsApp</h3>
-            <small style="color:#059669; font-weight:700;">✓ JPG Poster Ready &amp; Downloaded!</small>
+  <!-- 2 Search Boxes (Fund A vs Fund B) -->
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:14px; align-items:center; margin-bottom:18px;">
+    <!-- Fund A Search -->
+    <div style="position:relative;">
+      <label style="display:block; font-size:11.5px; font-weight:700; color:#0b192c; margin-bottom:5px;">🔍 Select Fund A (Regular Plan)</label>
+      <input type="text" id="vwCompareInputA" placeholder="Type Fund A (e.g., Parag Parikh Flexi Cap)..."
+             oninput="searchVwCompareFund('A', this.value)"
+             style="width:100%; box-sizing:border-box; padding:11px 14px; font-size:13px; border:1.5px solid #cbd5e1; border-radius:10px; outline:none; background:#f8fafc; color:#0f172a;" />
+      <div id="vwCompareDropA" style="display:none; position:absolute; left:0; top:100%; width:100%; max-height:260px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; box-shadow:0 12px 24px rgba(0,0,0,0.15); z-index:9999; margin-top:4px;"></div>
+    </div>
+
+    <!-- Fund B Search -->
+    <div style="position:relative;">
+      <label style="display:block; font-size:11.5px; font-weight:700; color:#0b192c; margin-bottom:5px;">🔍 Select Fund B (Regular Plan)</label>
+      <input type="text" id="vwCompareInputB" placeholder="Type Fund B (e.g., HDFC Flexi Cap)..."
+             oninput="searchVwCompareFund('B', this.value)"
+             style="width:100%; box-sizing:border-box; padding:11px 14px; font-size:13px; border:1.5px solid #cbd5e1; border-radius:10px; outline:none; background:#f8fafc; color:#0f172a;" />
+      <div id="vwCompareDropB" style="display:none; position:absolute; left:0; top:100%; width:100%; max-height:260px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; box-shadow:0 12px 24px rgba(0,0,0,0.15); z-index:9999; margin-top:4px;"></div>
+    </div>
+  </div>
+
+  <!-- Responsive Comparison Table -->
+  <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px;">
+    <table style="width:100%; border-collapse:collapse; font-size:13px; text-align:left; min-width:540px;">
+      <thead>
+        <tr style="background:#0b192c; color:#ffffff;">
+          <th style="padding:12px 14px; width:24%; font-weight:700;">Parameter</th>
+          <th id="vwCmpHeadA" style="padding:12px 14px; width:38%; font-weight:700; color:#fde047;">Fund A</th>
+          <th id="vwCmpHeadB" style="padding:12px 14px; width:38%; font-weight:700; color:#6ee7b7;">Fund B</th>
+        </tr>
+      </thead>
+      <tbody id="vwCmpTableBody">
+        <tr><td colspan="3" style="padding:18px; text-align:center; color:#64748b;">⏳ Loading schemes for comparison...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+  let vwCmpNavList = [];
+  const vwCmpHistCache = {};
+  let vwCmpState = { A: null, B: null };
+
+    function toggleHomeBannerVisibility(showHome) {
+    // 1. Agar #view-dashboard ID hai toh use handle karein
+    const dashId = document.getElementById("view-dashboard");
+    if (dashId) {
+      dashId.style.setProperty("display", showHome ? "" : "none", "important");
+    }
+
+    // 2. About Vijora Wealth aur three-cards-grid (4 cards + How it works + Start Your Wealth Journey) ko bhi pakdein
+    const threeGrid = document.querySelector(".three-cards-grid");
+    if (threeGrid) {
+      threeGrid.style.setProperty("display", showHome ? "" : "none", "important");
+      // Uske theek upar wala "About Vijora Wealth" Hero box bhi hide/show karein
+      const heroBox = threeGrid.previousElementSibling;
+      if (heroBox && heroBox.textContent.includes("About Vijora Wealth")) {
+        heroBox.style.setProperty("display", showHome ? "" : "none", "important");
+      }
+    }
+  }
+
+    function openVwCompareSection(e) {
+    if (e) e.preventDefault();
+    toggleHomeBannerVisibility(false);
+
+    // 1. Baaki sabhi sections ko hide karein
+    document.querySelectorAll(".view-section, [id^='view-']").forEach(el => {
+      if (el.id !== "view-compare-funds") {
+        el.style.setProperty("display", "none", "important");
+        el.classList.remove("active");
+      }
+    });
+
+    // 2. Sirf Compare Funds section ko Header ke niche kholein
+    const sec = document.getElementById("view-compare-funds");
+    if (sec) {
+      sec.style.setProperty("display", "block", "important");
+      sec.classList.add("active");
+    }
+    if (vwCmpNavList.length === 0) initVwCompareTool();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    document.querySelectorAll("#leftSidebar a").forEach(a => a.classList.remove("active"));
+    const cmpLink = document.querySelector("#leftSidebar a[data-nav='compare-funds']");
+    if (cmpLink) cmpLink.classList.add("active");
+
+    const crumb = document.getElementById("topPageCrumb");
+    if (crumb) crumb.textContent = "Compare Funds";
+    const sb = document.getElementById("leftSidebar");
+    if (sb) sb.classList.remove("open");
+  }
+
+  // Jab bhi user Compare Funds chhodkar kisi doosre tab par click kare, sabhi !important locks turant hata dein
+  document.addEventListener("click", (e) => {
+    const navLink = e.target.closest("[data-nav]");
+    if (!navLink) return;
+    const target = navLink.getAttribute("data-nav");
+    if (target === "compare-funds") return;
+
+    // 1. Compare Funds ko hide karein
+    const cmpSec = document.getElementById("view-compare-funds");
+    if (cmpSec) {
+      cmpSec.style.setProperty("display", "none", "important");
+      cmpSec.classList.remove("active");
+    }
+
+    // 2. Baaki sabhi sections se !important lock hatayein taaki aapki main site unhe dikha sake
+    document.querySelectorAll(".view-section, [id^='view-']").forEach(el => {
+      if (el.id !== "view-compare-funds") {
+        el.style.removeProperty("display");
+      }
+    });
+
+    // 3. Home vs Other Tabs ko sync karein
+    if (target === "dashboard") {
+      toggleHomeBannerVisibility(true);
+    } else {
+      toggleHomeBannerVisibility(false);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  
+  function renderVwCompareTable() {
+    const a = vwCmpState.A;
+    const b = vwCmpState.B;
+
+    document.getElementById("vwCmpHeadA").textContent = a ? a.scheme.n : "Fund A (Not Selected)";
+    document.getElementById("vwCmpHeadB").textContent = b ? b.scheme.n : "Fund B (Not Selected)";
+
+    if (!a && !b) {
+      document.getElementById("vwCmpTableBody").innerHTML = `
+        <tr>
+          <td colspan="3" style="padding:26px 14px; text-align:center; color:#64748b; font-size:13px;">
+            🔍 तुलना देखने के लिए ऊपर <strong>Select Fund A</strong> और <strong>Select Fund B</strong> में म्यूचुअल फंड सर्च करके चुनें।
+          </td>
+        </tr>`;
+      return;
+    }
+
+    const fmtRet = (val, otherVal) => {
+      if (val === null || val === undefined || isNaN(val)) return `<span style="color:#64748b;">N/A</span>`;
+      const isWin = otherVal !== null && otherVal !== undefined && !isNaN(otherVal) && val > otherVal;
+      const color = val >= 0 ? "#059669" : "#dc2626";
+      return `<strong style="color:${color};">${val >= 0 ? "+" : ""}${val.toFixed(1)}%</strong>${isWin ? ' <span title="Higher Return">🏆</span>' : ""}`;
+    };
+
+    const fmtVol = (v, otherV) => {
+      if (v === null || v === undefined || isNaN(v)) return `<span style="color:#64748b;">N/A</span>`;
+      const isLower = otherV !== null && otherV !== undefined && !isNaN(otherV) && v < otherV;
+      return `<strong>${v.toFixed(1)}%</strong>${isLower ? ' <span style="font-size:11px; color:#059669;">(Lower Risk 🏆)</span>' : ""}`;
+    };
+
+    const rows = [
+      ["Latest NAV", a ? `<strong>₹${a.latest.toFixed(2)}</strong> <span style="font-size:11px;color:#64748b;">(${a.scheme.d})</span>` : "—", b ? `<strong>₹${b.latest.toFixed(2)}</strong> <span style="font-size:11px;color:#64748b;">(${b.scheme.d})</span>` : "—"],
+      ["Fund House", a ? a.amc : "—", b ? b.amc : "—"],
+      ["Category", a ? a.cat : "—", b ? b.cat : "—"],
+      ["1-Year Return", a ? fmtRet(a.r1y, b ? b.r1y : null) : "—", b ? fmtRet(b.r1y, a ? a.r1y : null) : "—"],
+      ["3-Year CAGR", a ? fmtRet(a.r3y, b ? b.r3y : null) : "—", b ? fmtRet(b.r3y, a ? a.r3y : null) : "—"],
+      ["5-Year CAGR", a ? fmtRet(a.r5y, b ? b.r5y : null) : "—", b ? fmtRet(b.r5y, a ? a.r5y : null) : "—"],
+      ["1Y Volatility (Risk)", a ? fmtVol(a.vol, b ? b.vol : null) : "—", b ? fmtVol(b.vol, a ? a.vol : null) : "—"],
+      ["Exit Load", a ? a.exitLoad : "—", b ? b.exitLoad : "—"],
+      ["AMFI Scheme Code", a ? a.scheme.c : "—", b ? b.scheme.c : "—"]
+    ];
+
+    document.getElementById("vwCmpTableBody").innerHTML = rows.map((r, idx) => `
+      <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #e2e8f0;">
+        <td style="padding:11px 14px; font-weight:600; color:#334155;">${r[0]}</td>
+        <td style="padding:11px 14px; color:#0f172a;">${r[1]}</td>
+        <td style="padding:11px 14px; color:#0f172a;">${r[2]}</td>
+      </tr>
+    `).join("");
+  }
+
+  let vwCmpLoadPromise = null;
+
+  async function initVwCompareTool() {
+    if (vwCmpNavList.length > 0) return vwCmpNavList;
+    if (vwCmpLoadPromise) return vwCmpLoadPromise;
+
+    vwCmpLoadPromise = (async () => {
+      const urls = [
+        "./nav_data.json",
+        "https://raw." + "githubusercontent.com" + "/vijay14kumar/vijorawealth/main/nav_data.json",
+        "https://raw." + "githubusercontent.com" + "/vijay14kumar/vijorawealth/main/nav_data.json"
+      ];
+
+      for (const u of urls) {
+        try {
+          const res = await fetch(`${u}?t=${Date.now()}`);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            vwCmpNavList = data.filter(x => x && x.n && !x.n.toLowerCase().includes("direct plan"));
+            renderVwCompareTable();
+            return vwCmpNavList;
+          }
+        } catch (e) {}
+      }
+
+      // Backup: AMFI Proxy se seedha parse karein
+      try {
+        const proxyUrl = "https://" + "amfi-proxy.epubds." + "workers.dev?t=" + Date.now();
+        const res = await fetch(proxyUrl);
+        const txt = await res.text();
+        const parsed = [];
+        txt.split("\n").forEach(line => {
+          const p = line.split(";");
+          if (p.length >= 8 && /^\d+$/.test(p[0].trim())) {
+            const plan = p[4].trim();
+            if (plan.toLowerCase() === "regular plan") {
+              const v = parseFloat(p[6].trim());
+              if (v > 0) {
+                parsed.push({
+                  c: p[0].trim(),
+                  n: `${p[3].trim()} - ${plan}${p[5].trim() ? " - " + p[5].trim() : ""}`,
+                  v: v,
+                  d: p[7].trim()
+                });
+              }
+            }
+          }
+        });
+        if (parsed.length > 0) {
+          vwCmpNavList = parsed;
+          renderVwCompareTable();
+          return vwCmpNavList;
+        }
+      } catch (e) {}
+
+      vwCmpLoadPromise = null;
+      return [];
+    })();
+
+    return vwCmpLoadPromise;
+  }
+
+  async function searchVwCompareFund(slot, query) {
+    const drop = document.getElementById(`vwCompareDrop${slot}`);
+    const q = (query || "").toLowerCase().trim();
+    if (q.length < 2) {
+      drop.style.display = "none";
+      return;
+    }
+
+    if (vwCmpNavList.length === 0) {
+      drop.innerHTML = `<div style="padding:10px; color:#b45309; font-size:12.5px;">⏳ Schemes load ho rahi hain, 2 second rukein...</div>`;
+      drop.style.display = "block";
+      await initVwCompareTool();
+    }
+
+    if (vwCmpNavList.length === 0) {
+      drop.innerHTML = `<div style="padding:10px; color:#dc2626; font-size:12.5px;">⚠️ Schemes load nahi ho payi, page refresh karein.</div>`;
+      drop.style.display = "block";
+      return;
+    }
+
+    const words = q.split(/\s+/);
+    const matches = vwCmpNavList.filter(item => {
+      const n = item.n.toLowerCase();
+      return words.every(w => n.includes(w)) || String(item.c) === q;
+    }).slice(0, 25);
+
+    drop.innerHTML = matches.length === 0
+      ? `<div style="padding:10px; color:#64748b; font-size:12.5px;">Koi Regular scheme nahi mili...</div>`
+      : matches.map(m => `
+          <div onclick='pickVwCompareItem("${slot}", "${m.c}")'
+               style="padding:9px 12px; border-bottom:1px solid #f1f5f9; cursor:pointer; display:flex; justify-content:space-between; gap:8px; font-size:12.5px; color:#1e293b;"
+               onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='#ffffff'">
+            <span>${m.n}</span>
+            <strong style="color:#0f766e; white-space:nowrap;">₹${Number(m.v).toFixed(2)}</strong>
+          </div>
+        `).join("");
+    drop.style.display = "block";
+  }
+
+  function pickVwCompareItem(slot, code) {
+    const found = vwCmpNavList.find(x => String(x.c) === String(code));
+    const drop = document.getElementById(`vwCompareDrop${slot}`);
+    if (drop) drop.style.display = "none";
+    if (found) {
+      document.getElementById(`vwCompareInput${slot}`).value = found.n;
+      selectVwCompareFund(slot, found);
+    }
+  }
+
+ 
+
+  async function fetchVwCmpHistory(code) {
+    const c = String(code);
+    if (vwCmpHistCache[c]) return vwCmpHistCache[c];
+    const bases = [
+      "./history/",
+      "https://raw." + "githubusercontent.com" + "/vijay14kumar/vijorawealth/main/history/",
+      "https://raw." + "githubusercontent.com" + "/vijay14kumar/vijorawealth/main/history/"
+    ];
+    for (const b of bases) {
+      try {
+        const res = await fetch(`${b}${c}.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) continue;
+        const arr = await res.json();
+        if (Array.isArray(arr) && arr.length > 5) {
+          vwCmpHistCache[c] = arr;
+          return arr;
+        }
+      } catch (e) {}
+    }
+    return [];
+  }
+
+  function computeVwCmpMetrics(scheme, hist) {
+    const latest = Number(scheme.v);
+    const nLower = scheme.n.toLowerCase();
+
+    let amc = scheme.n.split(" ")[0] + " Mutual Fund";
+    if (nLower.startsWith("parag parikh")) amc = "PPFAS Mutual Fund";
+    else if (nLower.startsWith("icici prudential")) amc = "ICICI Prudential Mutual Fund";
+    else if (nLower.startsWith("aditya birla")) amc = "Aditya Birla Sun Life Mutual Fund";
+    else if (nLower.startsWith("mirae asset")) amc = "Mirae Asset Mutual Fund";
+    else if (nLower.startsWith("nippon india")) amc = "Nippon India Mutual Fund";
+
+    let cat = "Equity / Hybrid Regular";
+    if (nLower.includes("flexi cap")) cat = "Equity: Flexi Cap";
+    else if (nLower.includes("large & mid")) cat = "Equity: Large & Mid Cap";
+    else if (nLower.includes("large cap") || nLower.includes("bluechip")) cat = "Equity: Large Cap";
+    else if (nLower.includes("mid cap") || nLower.includes("midcap")) cat = "Equity: Mid Cap";
+    else if (nLower.includes("small cap") || nLower.includes("smallcap")) cat = "Equity: Small Cap";
+    else if (nLower.includes("elss") || nLower.includes("tax saver")) cat = "Equity: ELSS Tax Saver";
+    else if (nLower.includes("balanced") || nLower.includes("hybrid")) cat = "Hybrid Fund";
+    else if (nLower.includes("liquid") || nLower.includes("debt")) cat = "Debt Fund";
+
+    let exitLoad = "1.0% (within 365 days)";
+    if (String(scheme.c) === "122640" || nLower.includes("parag parikh flexi")) exitLoad = "2.0% (within 365 days)";
+    else if (nLower.includes("elss") || nLower.includes("tax saver")) exitLoad = "Nil (3-Year Lock-in)";
+    else if (nLower.includes("liquid") || nLower.includes("overnight")) exitLoad = "Nil / Graded (7 days)";
+
+    const calcCagr = (days, yrs) => {
+      if (!hist || hist.length <= days) return null;
+      const past = Number(hist[hist.length - 1 - days][1]);
+      if (!past || past <= 0) return null;
+      return yrs === 1 ? ((latest - past) / past) * 100 : (Math.pow(latest / past, 1 / yrs) - 1) * 100;
+    };
+
+    const r1y = calcCagr(252, 1);
+    const r3y = calcCagr(756, 3);
+    const r5y = calcCagr(1260, 5);
+    const r10y = calcCagr(2450, 10);
+
+    // ₹1,00,000 Lumpsum Value Today (5Y / 3Y)
+    const val5y = r5y !== null ? Math.round(100000 * Math.pow(1 + r5y / 100, 5)) : null;
+
+    let vol = null;
+    if (hist && hist.length >= 60) {
+      const sl = hist.slice(-252);
+      const rets = [];
+      for (let i = 1; i < sl.length; i++) {
+        const p0 = Number(sl[i - 1][1]), p1 = Number(sl[i][1]);
+        if (p0 > 0) rets.push((p1 - p0) / p0);
+      }
+      if (rets.length > 20) {
+        const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+        const variance = rets.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / rets.length;
+        vol = Math.sqrt(variance * 252) * 100;
+      }
+    }
+
+    return { scheme, latest, amc, cat, exitLoad, r1y, r3y, r5y, r10y, val5y, vol };
+  }
+
+  async function selectVwCompareFund(slot, scheme) {
+    const hist = await fetchVwCmpHistory(scheme.c);
+    vwCmpState[slot] = computeVwCmpMetrics(scheme, hist);
+    renderVwCompareTable();
+  }
+
+  function renderVwCompareTable() {
+    const a = vwCmpState.A;
+    const b = vwCmpState.B;
+
+    document.getElementById("vwCmpHeadA").textContent = a ? a.scheme.n : "Fund A (Not Selected)";
+    document.getElementById("vwCmpHeadB").textContent = b ? b.scheme.n : "Fund B (Not Selected)";
+
+    if (!a && !b) {
+      document.getElementById("vwCmpTableBody").innerHTML = `
+        <tr>
+          <td colspan="3" style="padding:26px 14px; text-align:center; color:#64748b; font-size:13px;">
+            🔍 तुलना देखने के लिए ऊपर <strong>Select Fund A</strong> और <strong>Select Fund B</strong> में म्यूचुअल फंड सर्च करके चुनें।
+          </td>
+        </tr>`;
+      return;
+    }
+
+    const fmtRet = (val, otherVal) => {
+      if (val === null || val === undefined || isNaN(val)) return `<span style="color:#64748b;">N/A</span>`;
+      const isWin = otherVal !== null && otherVal !== undefined && !isNaN(otherVal) && val > otherVal;
+      const color = val >= 0 ? "#059669" : "#dc2626";
+      return `<strong style="color:${color};">${val >= 0 ? "+" : ""}${val.toFixed(1)}%</strong>${isWin ? ' <span title="Higher Return">🏆</span>' : ""}`;
+    };
+
+    const fmtLump = (val, otherVal) => {
+      if (!val) return `<span style="color:#64748b;">N/A</span>`;
+      const isWin = otherVal && val > otherVal;
+      return `<strong style="color:#0b192c;">₹${val.toLocaleString("en-IN")}</strong>${isWin ? ' <span>🏆</span>' : ""}`;
+    };
+
+    const fmtVol = (v, otherV) => {
+      if (v === null || v === undefined || isNaN(v)) return `<span style="color:#64748b;">N/A</span>`;
+      const isLower = otherV !== null && otherV !== undefined && !isNaN(otherV) && v < otherV;
+      return `<strong>${v.toFixed(1)}%</strong>${isLower ? ' <span style="font-size:11px; color:#059669;">(Lower Risk 🏆)</span>' : ""}`;
+    };
+
+    const rows = [
+      ["Latest NAV", a ? `<strong>₹${a.latest.toFixed(2)}</strong> <span style="font-size:11px;color:#64748b;">(${a.scheme.d})</span>` : "—", b ? `<strong>₹${b.latest.toFixed(2)}</strong> <span style="font-size:11px;color:#64748b;">(${b.scheme.d})</span>` : "—"],
+      ["Fund House & Category", a ? `${a.amc} • <span style="color:#64748b;">${a.cat}</span>` : "—", b ? `${b.amc} • <span style="color:#64748b;">${b.cat}</span>` : "—"],
+      ["1-Year Return", a ? fmtRet(a.r1y, b ? b.r1y : null) : "—", b ? fmtRet(b.r1y, a ? a.r1y : null) : "—"],
+      ["3-Year CAGR", a ? fmtRet(a.r3y, b ? b.r3y : null) : "—", b ? fmtRet(b.r3y, a ? a.r3y : null) : "—"],
+      ["5-Year CAGR", a ? fmtRet(a.r5y, b ? b.r5y : null) : "—", b ? fmtRet(b.r5y, a ? a.r5y : null) : "—"],
+      ["10-Year CAGR", a ? fmtRet(a.r10y, b ? b.r10y : null) : "—", b ? fmtRet(b.r10y, a ? a.r10y : null) : "—"],
+      ["₹1L Value (in 5 Yrs)", a ? fmtLump(a.val5y, b ? b.val5y : null) : "—", b ? fmtLump(b.val5y, a ? a.val5y : null) : "—"],
+      ["1Y Volatility (Risk)", a ? fmtVol(a.vol, b ? b.vol : null) : "—", b ? fmtVol(b.vol, a ? a.vol : null) : "—"],
+      ["Exit Load", a ? a.exitLoad : "—", b ? b.exitLoad : "—"]
+    ];
+
+    document.getElementById("vwCmpTableBody").innerHTML = rows.map((r, idx) => `
+      <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #e2e8f0;">
+        <td style="padding:10px 14px; font-weight:600; color:#334155;">${r[0]}</td>
+        <td style="padding:10px 14px; color:#0f172a;">${r[1]}</td>
+        <td style="padding:10px 14px; color:#0f172a;">${r[2]}</td>
+      </tr>
+    `).join("");
+  }
+
+  function shareVwComparisonOnWhatsApp() {
+    const a = vwCmpState.A, b = vwCmpState.B;
+    if (!a || !b) {
+      alert("कृपया पहले Fund A और Fund B दोनों का चयन करें।");
+      return;
+    }
+    const msg = `*Vijora Wealth — Mutual Fund Comparison*\n\n` +
+      `*1) ${a.scheme.n}*\n• NAV: ₹${a.latest.toFixed(2)} | 3Y: ${a.r3y !== null ? a.r3y.toFixed(1) + "%" : "N/A"} | 5Y: ${a.r5y !== null ? a.r5y.toFixed(1) + "%" : "N/A"} | 10Y: ${a.r10y !== null ? a.r10y.toFixed(1) + "%" : "N/A"}\n\n` +
+      `*2) ${b.scheme.n}*\n• NAV: ₹${b.latest.toFixed(2)} | 3Y: ${b.r3y !== null ? b.r3y.toFixed(1) + "%" : "N/A"} | 5Y: ${b.r5y !== null ? b.r5y.toFixed(1) + "%" : "N/A"} | 10Y: ${b.r10y !== null ? b.r10y.toFixed(1) + "%" : "N/A"}\n\n` +
+      `Compare live funds at: https://vijorawealth.info`;
+    const waBase = "https://wa.me" + "/?text=";
+    window.open(waBase + encodeURIComponent(msg), "_blank", "noopener");
+  }
+
+  
+  document.addEventListener("click", (e) => {
+    ["A", "B"].forEach(s => {
+      const inp = document.getElementById(`vwCompareInput${s}`);
+      const drp = document.getElementById(`vwCompareDrop${s}`);
+      if (inp && drp && !inp.contains(e.target) && !drp.contains(e.target)) {
+        drp.style.display = "none";
+      }
+    });
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initVwCompareTool);
+  } else {
+    initVwCompareTool();
+  }
+</script>
+
+      
+      <!-- ==================== 2B. BSE StAR MF VIEW ==================== -->
+      <section id="view-bse-star" class="page-view">
+        <div class="content-wrap">
+          <div class="section-head-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h2>🏦 BSE StAR MF — Investor Onboarding &amp; Orders</h2>
+              <p>Manage KYC registration, investor profile, bank mandates, and order status • ARN-148293</p>
+            </div>
+            <div class="filter-tabs" id="bseSubTabs">
+              <button type="button" class="tab-btn active" data-bse-panel="new-kyc" onclick="switchSubPanel('bse', 'new-kyc', this)">New KYC</button>
+              <button type="button" class="tab-btn" data-bse-panel="profile-list" onclick="switchSubPanel('bse', 'profile-list', this)">Profile List</button>
+              <button type="button" class="tab-btn" data-bse-panel="mandate-list" onclick="switchSubPanel('bse', 'mandate-list', this)">Mandate List</button>
+              <button type="button" class="tab-btn" data-bse-panel="my-orders" onclick="switchSubPanel('bse', 'my-orders', this)">My Orders</button>
+              <button type="button" class="tab-btn" data-bse-panel="kyc-status" onclick="switchSubPanel('bse', 'kyc-status', this)">KYC Status</button>
+            </div>
+          </div>
+
+          <div class="panel-card" id="bseContentCard">
+            <div id="bse-panel-new-kyc" class="subpanel-block">
+              <div class="panel-header"><span class="panel-title">Initiate Paperless e-KYC (BSE StAR MF)</span></div>
+              <p style="font-size:13px; color:#6B7280; margin-bottom:14px;">Complete your 100% digital CKYC &amp; FATCA onboarding in under 3 minutes.</p>
+              <button type="button" class="btn-gold-cta" onclick="openWhatsApp('Hello Vijora Wealth, please share my BSE StAR MF New KYC onboarding link.')">Start Digital KYC via Advisor →</button>
+            </div>
+
+            <div id="bse-panel-profile-list" class="subpanel-block" style="display:none;">
+              <div class="panel-header"><span class="panel-title">Registered BSE UCC Profiles</span></div>
+              <p style="font-size:13px; color:#6B7280; margin-bottom:14px;">Your linked Unique Client Codes (UCC) and tax status profiles will display here once activated.</p>
+              <button type="button" class="btn-navy-solid" onclick="openProfileModal()">View My Registered Details</button>
+            </div>
+
+            <div id="bse-panel-mandate-list" class="subpanel-block" style="display:none;">
+              <div class="panel-header"><span class="panel-title">Bank e-Mandate / NACH Registrations</span></div>
+              <p style="font-size:13px; color:#6B7280; margin-bottom:14px;">Register an automated e-NACH / UPI Autopay mandate for seamless monthly SIP deductions.</p>
+              <button type="button" class="btn-gold-cta" onclick="openWhatsApp('Hello Vijora Wealth, please generate a new BSE e-Mandate registration link for my account.')">Register New e-Mandate →</button>
+            </div>
+
+            <div id="bse-panel-my-orders" class="subpanel-block" style="display:none;">
+              <div class="panel-header"><span class="panel-title">BSE StAR MF Order Book</span></div>
+              <p style="font-size:13px; color:#6B7280;">No pending purchase, redemption, or switch orders found for today.</p>
+            </div>
+
+            <div id="bse-panel-kyc-status" class="subpanel-block" style="display:none;">
+              <div class="panel-header"><span class="panel-title">Check PAN KYC Validation Status</span></div>
+              <div class="inline-action-row" style="max-width:420px; margin-top:10px;">
+                <input type="text" id="kycCheckPanInput" placeholder="Enter 10-digit PAN (e.g. ABCDE1234F)" maxlength="10" style="text-transform:uppercase; padding:9px 12px; border:1px solid #D1D5DB; border-radius:6px; flex:1;" />
+                <button type="button" class="btn-navy-solid" onclick="const p=document.getElementById('kycCheckPanInput').value.toUpperCase(); if(p.length===10){ openWhatsApp('Please verify KYC status for PAN: ' + p); } else { alert('Please enter a valid 10-character PAN.'); }">Verify PAN</button>
+              </div>
+            </div>
           </div>
         </div>
-        <button type="button" onclick="closeWaModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:#64748b;">✕</button>
+      </section>
+
+      <!-- ==================== 2C. REPORT VIEW ==================== -->
+      <section id="view-reports" class="page-view">
+        <div class="content-wrap">
+          <div class="section-head-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h2>📊 Client Portfolio &amp; Transaction Reports</h2>
+              <p>Consolidated SIPs, Folio holdings, Capital Gains, and Portfolio Valuation • ARN-148293</p>
+            </div>
+            <div class="filter-tabs" id="reportSubTabs">
+              <button type="button" class="tab-btn active" data-rep-panel="my-sips" onclick="switchSubPanel('rep', 'my-sips', this)">My SIP’s</button>
+              <button type="button" class="tab-btn" data-rep-panel="my-folios" onclick="switchSubPanel('rep', 'my-folios', this)">My Folios</button>
+              <button type="button" class="tab-btn" data-rep-panel="profit-loss" onclick="switchSubPanel('rep', 'profit-loss', this)">Profit &amp; Loss</button>
+              <button type="button" class="tab-btn" data-rep-panel="portfolio-summary" onclick="switchSubPanel('rep', 'portfolio-summary', this)">Portfolio Summary</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div id="rep-panel-my-sips" class="subpanel-block">
+              <div class="panel-header"><span class="panel-title">Active Systematic Investment Plans (My SIP’s)</span></div>
+              <p style="font-size:13px; color:#6B7280; margin-bottom:14px;">View all running monthly SIP installments, next debit dates, and bank mandates.</p>
+              <button type="button" class="btn-navy-solid" onclick="openWhatsApp('Hello Vijora Wealth, please send my active SIP schedule statement.')">Request SIP Statement on WhatsApp</button>
+            </div>
+
+            <div id="rep-panel-my-folios" class="subpanel-block" style="display:none;">
+              <div class="panel-header"><span class="panel-title">AMC Folio Directory (My Folios)</span></div>
+              <p style="font-size:13px; color:#6B7280; margin-bottom:14px;">All CAMS and KFintech mutual fund folios mapped under ARN-148293.</p>
+              <button type="button" class="btn-navy-solid" onclick="openWhatsApp('Hello Vijora Wealth, please share my consolidated Folio list.')">Request Folio Statement</button>
+            </div>
+
+            <div id="rep-panel-profit-loss" class="subpanel-block" style="display:none;">
+              <div class="panel-header"><span class="panel-title">Realized &amp; Unrealized Profit &amp; Loss Report</span></div>
+              <p style="font-size:13px; color:#6B7280; margin-bottom:14px;">Financial year capital gains (STCG / LTCG) and scheme-wise absolute return breakdown.</p>
+              <button type="button" class="btn-gold-cta" onclick="openWhatsApp('Hello Vijora Wealth, please send my FY Capital Gains & P&L statement.')">Request P&amp;L Tax Report</button>
+            </div>
+
+            <div id="rep-panel-portfolio-summary" class="subpanel-block" style="display:none;">
+              <div class="panel-header"><span class="panel-title">Consolidated Portfolio Valuation Summary</span></div>
+              <p style="font-size:13px; color:#6B7280; margin-bottom:14px;">Asset allocation across Equity, Debt, Hybrid, and XIRR performance summary.</p>
+              <button type="button" class="btn-gold-cta" onclick="openWhatsApp('Hello Vijora Wealth, please share my latest Portfolio Valuation Summary PDF.')">Get Consolidated Summary PDF</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. SIF VIEW ==================== -->
+      <section id="view-sif" class="page-view">
+        <div class="content-wrap">
+          <div class="section-head-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h2>Specialized Investment Funds (SIF) <span class="about-pill">Min. ₹10 Lakhs</span></h2>
+              <p>SEBI Regulated Sophisticated Strategies • Tailored for High Net Worth Investors • ARN-148293</p>
+            </div>
+            <select class="date-select" id="sifFilter">
+              <option value="all">Filter: All SIFs</option>
+              <option value="hedged">Equity Hedged</option>
+              <option value="tactical">Tactical Growth</option>
+              <option value="arbitrage">Absolute Return</option>
+            </select>
+          </div>
+
+          <div class="sif-grid" id="sifCardsGrid">
+            <div class="sif-card" data-sif-type="hedged">
+              <span class="sif-badge">EQUITY HEDGED • SERIES I</span>
+              <h3>Long-Short Equity Strategy</h3>
+              <p class="sif-sub">Absolute Return with Hedged Downside Protection</p>
+              <div class="sif-metrics">
+                <div><span>Target Return</span><strong class="green">14-18% p.a.</strong></div>
+                <div><span>Risk Level</span><strong>Moderate-High</strong></div>
+                <div><span>Minimum</span><strong>₹10,00,000</strong></div>
+                <div><span>Asset Allocation</span><strong>70% Long / 30% Short</strong></div>
+              </div>
+              <ul class="sif-bullets">
+                <li>Long-term compounding with market-neutral hedging</li>
+                <li>Protects capital during steep market drawdowns</li>
+                <li>Active management by seasoned fund managers</li>
+              </ul>
+              <button type="button" class="btn-navy-solid full-btn" onclick="openWhatsApp('Please share the SIF Factsheet for Long-Short Equity Strategy.')">Request SIF Factsheet &amp; Callback</button>
+            </div>
+
+            <div class="sif-card" data-sif-type="tactical">
+              <span class="sif-badge">TACTICAL GROWTH • SERIES II</span>
+              <h3>Sector Rotation &amp; Alpha SIF</h3>
+              <p class="sif-sub">Active Multi-Sector Tactical Allocation</p>
+              <div class="sif-metrics">
+                <div><span>Target Return</span><strong class="green">16-20% p.a.</strong></div>
+                <div><span>Risk Level</span><strong>High</strong></div>
+                <div><span>Minimum</span><strong>₹10,00,000</strong></div>
+                <div><span>Active Sectors</span><strong>BFSI, Tech, Infra</strong></div>
+              </div>
+              <ul class="sif-bullets">
+                <li>Dynamic rotation into high-momentum sectors</li>
+                <li>Capitalizing on regulatory &amp; macroeconomic trends</li>
+                <li>Quarterly rebalancing for optimal alpha generation</li>
+              </ul>
+              <button type="button" class="btn-navy-solid full-btn" onclick="openWhatsApp('Please share the SIF Factsheet for Sector Rotation & Alpha SIF.')">Request SIF Factsheet &amp; Callback</button>
+            </div>
+
+            <div class="sif-card" data-sif-type="arbitrage">
+              <span class="sif-badge">ABSOLUTE RETURN • SERIES III</span>
+              <h3>Hybrid Multi-Asset Arbitrage SIF</h3>
+              <p class="sif-sub">Low Volatility, Tax-Efficient Absolute Returns</p>
+              <div class="sif-metrics">
+                <div><span>Target Return</span><strong class="green">11-14% p.a.</strong></div>
+                <div><span>Risk Level</span><strong>Conservative-Moderate</strong></div>
+                <div><span>Minimum</span><strong>₹10,00,000</strong></div>
+                <div><span>Asset Mix</span><strong>Arbitrage, Debt, Gold</strong></div>
+              </div>
+              <ul class="sif-bullets">
+                <li>Minimal equity market correlation</li>
+                <li>Stable compounding via multi-asset arbitrage spreads</li>
+                <li>Tax-efficient structure for HNI portfolios</li>
+              </ul>
+              <button type="button" class="btn-navy-solid full-btn" onclick="openWhatsApp('Please share the SIF Factsheet for Hybrid Multi-Asset Arbitrage SIF.')">Request SIF Factsheet &amp; Callback</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+<!-- 4A. LATEST NFO VIEW -->
+
+      <!-- ==================== 4A. LATEST NFO VIEW ==================== -->
+      <section id="view-nfo" class="page-view">
+        <div class="content-wrap">
+          <div class="section-head-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h2>Latest New Fund Offers (NFO)</h2>
+              <p>Active mutual fund NFOs at ₹10 offer price • ARN-148293</p>
+            </div>
+            <button type="button" class="btn-white-outline" onclick="downloadSummaryPoster('Active Mutual Fund NFOs - Vijora Wealth')">⬇ Download NFO Poster (JPG)</button>
+          </div>
+
+          <div class="offer-grid">
+            <div class="offer-card">
+              <h4>HDFC Innovation Fund</h4>
+              <span class="offer-sub">Equity - Sectoral/Thematic</span>
+              <div class="offer-meta">
+                <div><span>Offer Price:</span><strong class="green">₹10 NAV</strong></div>
+                <div><span>Closing Date:</span><strong>15 Jan 2027</strong></div>
+                <div><span>Category:</span><strong>Equity Innovation</strong></div>
+                <div><span>Min Investment:</span><strong>₹5,000</strong></div>
+              </div>
+              <div class="offer-btns">
+                <button type="button" class="btn-gold-cta" onclick="openWhatsApp('I want to invest in HDFC Innovation Fund NFO.')">Invest Now</button>
+                <button type="button" class="btn-white-outline" onclick="generateBrandPoster('HDFC Innovation Fund (NFO)', 'Offer Price: ₹10 NAV', [{label:'Closing Date', value:'15 Jan 2027'}, {label:'Distributor', value:'Vijora Wealth (ARN-148293)'}], 'HDFC-NFO.jpg')">Poster</button>
+              </div>
+            </div>
+
+            <div class="offer-card">
+              <h4>SBI Quant Fund</h4>
+              <span class="offer-sub">Equity - Quant Model</span>
+              <div class="offer-meta">
+                <div><span>Offer Price:</span><strong class="green">₹10 NAV</strong></div>
+                <div><span>Closing Date:</span><strong>22 Jan 2027</strong></div>
+                <div><span>Category:</span><strong>Rules-Based Equity</strong></div>
+                <div><span>Min Investment:</span><strong>₹5,000</strong></div>
+              </div>
+              <div class="offer-btns">
+                <button type="button" class="btn-gold-cta" onclick="openWhatsApp('I want to invest in SBI Quant Fund NFO.')">Invest Now</button>
+                <button type="button" class="btn-white-outline" onclick="generateBrandPoster('SBI Quant Fund (NFO)', 'Offer Price: ₹10 NAV', [{label:'Closing Date', value:'22 Jan 2027'}, {label:'Distributor', value:'Vijora Wealth (ARN-148293)'}], 'SBI-Quant-NFO.jpg')">Poster</button>
+              </div>
+            </div>
+
+            <div class="offer-card">
+              <h4>Mirae Asset Multi Asset Fund</h4>
+              <span class="offer-sub">Hybrid - Multi Asset</span>
+              <div class="offer-meta">
+                <div><span>Offer Price:</span><strong class="green">₹10 NAV</strong></div>
+                <div><span>Closing Date:</span><strong>29 Jan 2027</strong></div>
+                <div><span>Category:</span><strong>Equity, Debt &amp; Gold</strong></div>
+                <div><span>Min Investment:</span><strong>₹5,000</strong></div>
+              </div>
+              <div class="offer-btns">
+                <button type="button" class="btn-gold-cta" onclick="openWhatsApp('I want to invest in Mirae Asset Multi Asset Fund NFO.')">Invest Now</button>
+                <button type="button" class="btn-white-outline" onclick="generateBrandPoster('Mirae Asset Multi Asset Fund (NFO)', 'Offer Price: ₹10 NAV', [{label:'Closing Date', value:'29 Jan 2027'}, {label:'Distributor', value:'Vijora Wealth (ARN-148293)'}], 'Mirae-NFO.jpg')">Poster</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4B. HIGH-YIELD NCD VIEW ==================== -->
+      <section id="view-ncd" class="page-view">
+        <div class="content-wrap">
+          <div class="section-head-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h2>High-Yield Corporate NCDs</h2>
+              <p>Secured fixed-income corporate bonds • ARN-148293</p>
+            </div>
+            <button type="button" class="btn-white-outline" onclick="downloadSummaryPoster('High-Yield Corporate NCDs - Vijora Wealth')">⬇ Download NCD Summary (JPG)</button>
+          </div>
+
+          <div class="offer-grid">
+            <div class="offer-card">
+              <h4>Muthoot Finance Limited NCD</h4>
+              <span class="offer-sub green"><strong>9.50% p.a. Fixed Coupon</strong></span>
+              <div class="offer-meta">
+                <div><span>Rating:</span><strong>CRISIL AA+</strong></div>
+                <div><span>Tenure:</span><strong>24, 36 &amp; 60 Months</strong></div>
+                <div><span>Frequency:</span><strong>Monthly / Annual</strong></div>
+                <div><span>Min Investment:</span><strong>₹10,000</strong></div>
+              </div>
+              <div class="offer-btns">
+                <button type="button" class="btn-navy-solid" onclick="openWhatsApp('I want to apply for Muthoot Finance NCD (9.50% p.a.).')">Apply Online</button>
+                <button type="button" class="btn-white-outline" onclick="generateBrandPoster('Muthoot Finance NCD', '9.50% p.a. • CRISIL AA+', [{label:'Tenure', value:'24-60 Months'}, {label:'Min Investment', value:'₹10,000'}], 'Muthoot-NCD.jpg')">Poster</button>
+              </div>
+            </div>
+
+            <div class="offer-card">
+              <h4>Shriram Finance Limited NCD</h4>
+              <span class="offer-sub green"><strong>9.65% p.a. Fixed Coupon</strong></span>
+              <div class="offer-meta">
+                <div><span>Rating:</span><strong>CRISIL AA+</strong></div>
+                <div><span>Tenure:</span><strong>36 &amp; 60 Months</strong></div>
+                <div><span>Frequency:</span><strong>Cumulative / Annual</strong></div>
+                <div><span>Min Investment:</span><strong>₹10,000</strong></div>
+              </div>
+              <div class="offer-btns">
+                <button type="button" class="btn-navy-solid" onclick="openWhatsApp('I want to apply for Shriram Finance NCD (9.65% p.a.).')">Apply Online</button>
+                <button type="button" class="btn-white-outline" onclick="generateBrandPoster('Shriram Finance NCD', '9.65% p.a. • CRISIL AA+', [{label:'Tenure', value:'36 & 60 Months'}, {label:'Min Investment', value:'₹10,000'}], 'Shriram-NCD.jpg')">Poster</button>
+              </div>
+            </div>
+
+            <div class="offer-card">
+              <h4>Tata Capital Housing Finance Bond</h4>
+              <span class="offer-sub green"><strong>8.85% p.a. Fixed Coupon</strong></span>
+              <div class="offer-meta">
+                <div><span>Rating:</span><strong>CRISIL AAA</strong></div>
+                <div><span>Tenure:</span><strong>24, 36 &amp; 60 Months</strong></div>
+                <div><span>Frequency:</span><strong>Annual Payment</strong></div>
+                <div><span>Min Investment:</span><strong>₹10,000</strong></div>
+              </div>
+              <div class="offer-btns">
+                <button type="button" class="btn-navy-solid" onclick="openWhatsApp('I want to apply for Tata Capital Housing Finance Bond (8.85% p.a.).')">Apply Online</button>
+                <button type="button" class="btn-white-outline" onclick="generateBrandPoster('Tata Capital Bond', '8.85% p.a. • CRISIL AAA', [{label:'Tenure', value:'24-60 Months'}, {label:'Min Investment', value:'₹10,000'}], 'Tata-Bond.jpg')">Poster</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ==================== 5. CALCULATORS VIEW ==================== -->
+      <section id="view-calculators" class="page-view">
+        <div class="content-wrap">
+          <div class="section-head-row">
+            <h2>Smart Financial Calculators &amp; Goal Planner</h2>
+            <p>Estimate future returns, plan milestones, and download personalized reports for your wealth journey</p>
+          </div>
+
+          <div class="calc-tabs" id="calcModeTabs">
+            <button type="button" class="calc-tab active" data-calc="sip">🧮 SIP Calculator</button>
+            <button type="button" class="calc-tab" data-calc="lumpsum">💰 Lumpsum Calculator</button>
+            <button type="button" class="calc-tab" data-calc="swp">💵 SWP Withdrawal Planner</button>
+            <button type="button" class="calc-tab" data-calc="retirement">🏖 Retirement Goal Planner</button>
+            <button type="button" class="calc-tab" data-calc="child">🎓 Child Future Goal Planner</button>
+          </div>
+
+          <div class="calc-grid">
+            <div class="panel-card">
+              <div class="panel-header"><span class="panel-title" id="calcFormTitle">SIP Investment Parameters</span></div>
+
+              <div class="slider-group">
+                <div class="slider-top"><span id="lblAmount">Monthly SIP Amount</span><strong id="valAmountDisplay">₹15,000</strong></div>
+                <input type="range" id="inpAmount" min="1000" max="200000" step="1000" value="15000" />
+                <div class="slider-limits"><span>₹1,000</span><span>₹2,00,000</span></div>
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-top"><span>Expected Annual Return</span><strong id="valRateDisplay">12.0% p.a.</strong></div>
+                <input type="range" id="inpRate" min="6" max="20" step="0.5" value="12" />
+                <div class="slider-limits"><span>6%</span><span>20%</span></div>
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-top"><span>Investment Time Period</span><strong id="valYearsDisplay">15 Years</strong></div>
+                <input type="range" id="inpYears" min="1" max="30" step="1" value="15" />
+                <div class="slider-limits"><span>1 Year</span><span>30 Years</span></div>
+              </div>
+
+              <div class="slider-group" id="stepUpGroup">
+                <div class="slider-top"><span id="lblExtra">Annual Step-Up % (Optional)</span><strong id="valExtraDisplay">10%</strong></div>
+                <input type="range" id="inpExtra" min="0" max="25" step="1" value="10" />
+                <div class="slider-limits"><span>0%</span><span>25%</span></div>
+              </div>
+
+              <button type="button" class="btn-gold-cta full-btn" onclick="recalculate()">Calculate Future Value</button>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-header"><span class="panel-title" id="calcResultHeading">Your Wealth Projection at 15 Years</span></div>
+
+              <div class="future-box">
+                <span id="resPrimaryLabel">Estimated Future Wealth</span>
+                <div class="future-val" id="resFutureVal">₹1,14,16,321</div>
+              </div>
+
+              <div class="sub-metrics-row">
+                <div class="mini-stat"><span id="resSub1Label">Invested Amount</span><strong id="resInvestedVal">₹57,19,046</strong></div>
+                <div class="mini-stat"><span id="resSub2Label">Wealth Gained</span><strong class="green" id="resGainVal">₹56,97,275</strong></div>
+              </div>
+
+              <div class="calc-visual-row">
+                <div class="calc-donut" id="calcDonutChart">
+                  <div class="calc-donut-hole">
+                    <small>Total Wealth</small>
+                    <strong id="donutCenterText">₹1.14 Cr</strong>
+                  </div>
+                </div>
+                <div class="calc-legend">
+                  <div><span class="dot dot-debt"></span> Invested: <strong id="pctInvested">50.1%</strong></div>
+                  <div><span class="dot dot-gold"></span> Wealth Gain: <strong class="green" id="pctGain">49.9%</strong></div>
+                </div>
+              </div>
+
+              <div class="offer-btns" style="margin-top:auto;">
+                <button type="button" class="btn-navy-solid" onclick="downloadCalcPlanPoster()">⬇ Download Financial Plan (JPG)</button>
+                <button type="button" class="btn-whatsapp" onclick="shareCalcPlanWhatsApp()">💬 Share Plan on WhatsApp</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ADVISOR ADMIN PANEL VIEW ==================== -->
+      <section id="view-advisor-admin" class="page-view">
+        <div class="section-head-row flex-between">
+          <div>
+            <h2>👑 Advisor Admin — Client Directory</h2>
+            <p>Manage registered investors, view PAN/KYC details &amp; send birthday/anniversary wishes</p>
+          </div>
+          <button type="button" class="btn-navy-solid" onclick="loadAllClientsForAdmin()">🔄 Refresh List</button>
+        </div>
+
+        <div class="three-cards-grid">
+          <div class="service-box-card">
+            <div class="gold-line-icon">👥</div>
+            <h3 id="adminTotalClients">0</h3>
+            <p>Total Registered Clients</p>
+          </div>
+          <div class="service-box-card">
+            <div class="gold-line-icon">🪪</div>
+            <h3 id="adminVerifiedPan">0</h3>
+            <p>PAN Verified Accounts</p>
+          </div>
+          <div class="service-box-card">
+            <div class="gold-line-icon">🎂</div>
+            <h3 id="adminSpecialDates">0</h3>
+            <p>Clients with DOB / Anniversary</p>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header flex-between">
+            <span class="panel-title">Registered Investors List</span>
+            <input
+              type="text"
+              id="adminClientSearch"
+              placeholder="Search by Name, PAN, Mobile or Email..."
+              oninput="filterAdminClientsTable()"
+              style="padding: 8px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 12.5px; width: 260px;"
+            />
+          </div>
+
+          <div class="admin-table-wrap">
+            <table class="admin-clients-table">
+              <thead>
+                <tr>
+                  <th>Client Name</th>
+                  <th>PAN Number</th>
+                  <th>Contact &amp; Email</th>
+                  <th>Date of Birth</th>
+                  <th>Anniversary</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminClientsTbody">
+                <tr>
+                  <td colspan="6" style="text-align:center; padding:24px; color:#6B7280;">
+                    Click "Advisor Admin" or "Refresh List" to load clients.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SINGLE-LINE CLEAN COMPANY DETAILS FOOTER -->
+      <footer class="single-line-footer">
+        Vijora Wealth | AMFI Registered Mutual Fund Distributor (ARN-148293) | <a href="https://www.vijorawealth.com" target="_blank">www.vijorawealth.com</a> | Mutual Fund investments are subject to market risks, read all scheme related documents carefully.
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- ==================== CLIENT MY PROFILE MODAL ==================== -->
+  <div id="view-client-profile" class="auth-modal-overlay">
+    <div class="auth-card">
+      <div class="auth-modal-top">
+        <div class="modal-brand">
+          <span class="monogram-w">W</span>
+          <div>
+            <strong>VIJORA WEALTH</strong>
+            <small>CLIENT PROFILE &amp; KYC DETAILS</small>
+          </div>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeProfileModal()">✕</button>
       </div>
 
-      <div class="vw-modal-body">
-        <img id="wa-modal-preview" src="" alt="Vijora Wealth JPG Poster Preview" style="width:100%; max-height:290px; object-fit:contain; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc;" />
-        <p style="font-size:0.84rem; color:#475569; margin-top:10px;">
-          <strong>Kaise Bhejein:</strong><br/>
-          • <strong>Mobile par:</strong> Direct WhatsApp khulega aur JPG photo attach ho jayegi.<br/>
-          • <strong>Computer par:</strong> Neeche <strong>"Copy Image"</strong> click karein, phir <strong>"Open WhatsApp"</strong> khol kar chat mein <strong>Ctrl + V (Paste)</strong> kar dein!
-        </p>
-      </div>
+      <div class="auth-form">
+        <h2>My Profile</h2>
+        <p class="auth-subtitle">Update your profile photo, Date of Birth &amp; Marriage Anniversary</p>
 
-      <div class="vw-modal-footer">
-        <button type="button" id="wa-copy-img-btn" class="action-btn-gold" style="flex:1;">📋 Copy Image (Ctrl+V)</button>
-        <a id="wa-open-link-btn" href="https://wa.me" target="_blank" class="action-btn-green wa-btn-flex" style="flex:1; text-decoration:none;">
-          <svg width="18" height="18" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="16" fill="#ffffff"/><path d="M23.5 19.3C23.1 19.1 21.1 18.1 20.7 18C20.3 17.8 20.1 17.8 19.8 18.2C19.5 18.6 18.8 19.5 18.5 19.8C18.3 20.1 18 20.1 17.6 19.9C17.2 19.7 15.9 19.3 14.4 17.9C13.2 16.8 12.4 15.5 12.2 15.1C12 14.7 12.2 14.5 12.4 14.3C12.6 14.1 12.8 13.8 13 13.6C13.2 13.4 13.3 13.2 13.4 12.9C13.5 12.6 13.5 12.4 13.4 12.2C13.3 12 12.5 10 12.1 9.1C11.8 8.3 11.4 8.4 11.2 8.4H10.4C10.1 8.4 9.7 8.5 9.3 8.9C8.9 9.3 7.9 10.3 7.9 12.3C7.9 14.3 9.4 16.3 9.6 16.5C9.8 16.8 12.5 21 16.7 22.8C17.7 23.2 18.5 23.5 19.1 23.7C20.1 24 21 24 21.7 23.9C22.5 23.8 24.1 22.9 24.5 21.9C24.9 20.9 24.9 20.1 24.8 19.9C24.7 19.7 23.9 19.5 23.5 19.3Z" fill="#25D366"/></svg>
-          Open WhatsApp
-        </a>
+        <form onsubmit="saveClientProfile(event)">
+          <div class="profile-photo-section">
+            <div class="photo-preview-circle">
+              <img id="modalPhotoPreview" class="hidden-form" src="" alt="Profile Photo" />
+              <span id="modalPhotoInitials">VW</span>
+            </div>
+            <div>
+              <label for="profPhotoInput" class="btn-gold" style="display:inline-block; cursor:pointer;">📷 Upload Photo</label>
+              <input type="file" id="profPhotoInput" accept="image/*" class="hidden-form" onchange="previewClientPhoto(event)" />
+              <span class="photo-hint">JPG or PNG (Square photo works best)</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Full Name (As per PAN)</label>
+            <input type="text" id="profEditName" class="readonly-field" readonly />
+          </div>
+
+          <div class="form-row-dual">
+            <div class="form-group">
+              <label>PAN Number</label>
+              <input type="text" id="profEditPan" class="readonly-field upper-input" readonly />
+            </div>
+            <div class="form-group">
+              <label>Mobile Number</label>
+              <input type="tel" id="profEditMobile" placeholder="10-digit mobile" />
+            </div>
+          </div>
+
+          <div class="form-row-dual">
+            <div class="form-group">
+              <label>Date of Birth (DOB)</label>
+              <input type="date" id="profEditDob" />
+            </div>
+            <div class="form-group">
+              <label>Marriage Anniversary</label>
+              <input type="date" id="profEditAnniversary" />
+            </div>
+          </div>
+
+          <button type="submit" id="btn-save-profile" class="btn-navy full-btn" style="margin-top:6px;">
+            Save Profile Details ✓
+          </button>
+        </form>
       </div>
     </div>
   </div>
 
+  <!-- INLINE SIDEBAR ACCORDION & SUB-TAB CONTROLLER -->
   <script>
-    function switchSection(tabName) {
-      var list = ["home", "mf", "nfo", "ncd", "calc"];
-      for (var i = 0; i < list.length; i++) {
-        var el = document.getElementById("section-" + list[i]);
-        var tab = document.getElementById("tab-" + list[i]);
-        if (el) { el.style.display = "none"; }
-        if (tab) { tab.classList.remove("active"); }
-      }
-      var activeSec = document.getElementById("section-" + tabName);
-      var activeTab = document.getElementById("tab-" + tabName);
-      if (activeSec) { activeSec.style.display = "block"; }
-      if (activeTab) { activeTab.classList.add("active"); }
-      if (tabName === "mf" && typeof currentNavHistory !== "undefined" && currentNavHistory.length === 0 && typeof loadSchemeDetails === "function") {
-        loadSchemeDetails("151812");
-      }
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    function toggleSidebarGroup(e, el) {
+      e.preventDefault();
+      const group = el.closest('.nav-group');
+      if (!group) return;
+      const isOpen = group.classList.contains('open');
+      document.querySelectorAll('#mainNav .nav-group').forEach(g => g.classList.remove('open'));
+      if (!isOpen) group.classList.add('open');
     }
+
+    function switchSubPanel(prefix, panelId, btnEl) {
+      const container = btnEl ? btnEl.closest('.content-wrap') : document;
+      container.querySelectorAll('.subpanel-block').forEach(p => p.style.display = 'none');
+      const target = document.getElementById(prefix + '-panel-' + panelId);
+      if (target) target.style.display = 'block';
+
+      if (btnEl && btnEl.parentElement) {
+        btnEl.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btnEl.classList.add('active');
+      }
+    }
+
+    document.addEventListener('click', function(e) {
+      const bseLink = e.target.closest('[data-bse-tab]');
+      if (bseLink) {
+        const tabKey = bseLink.getAttribute('data-bse-tab');
+        const tabBtn = document.querySelector('#bseSubTabs [data-bse-panel="' + tabKey + '"]');
+        if (tabBtn) switchSubPanel('bse', tabKey, tabBtn);
+      }
+
+      const repLink = e.target.closest('[data-rep-tab]');
+      if (repLink) {
+        const tabKey = repLink.getAttribute('data-rep-tab');
+        const tabBtn = document.querySelector('#reportSubTabs [data-rep-panel="' + tabKey + '"]');
+        if (tabBtn) switchSubPanel('rep', tabKey, tabBtn);
+      }
+    });
   </script>
-  <script src="script.js?v=3"></script>
+
+  <script src="script.js"></script>
+  <script src="auth.js"></script>
+  <script src="live-nav.js"></script>
+  <script src="live-offerings.js"></script>
+
+
+  
+  
+  <!-- Vijora Wealth - Happy New Year 2027 Smart Greeting Popup -->
+<!-- Vijora Wealth - Festive Fireworks & Luxury Gold New Year 2027 Popup -->
+<style>
+  #vw-ny-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 13, 26, 0.82);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 999999;
+    padding: 16px;
+    overflow: hidden;
+    animation: vwFadeIn 0.35s ease;
+  }
+  #vw-ny-confetti-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+  #vw-ny-card {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 410px;
+    background: radial-gradient(circle at top right, #163a3a 0%, #0d1f38 50%, #071120 100%);
+    color: #ffffff;
+    border-radius: 24px;
+    padding: 26px 22px 22px;
+    text-align: center;
+    border: 2px solid rgba(250, 204, 21, 0.65);
+    box-shadow: 0 28px 65px rgba(0, 0, 0, 0.65), 0 0 35px rgba(245, 158, 11, 0.25);
+    font-family: system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    animation: vwPopBounce 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  #vw-ny-card::before {
+    content: "";
+    position: absolute;
+    top: -60px;
+    left: -60px;
+    width: 160px;
+    height: 160px;
+    background: radial-gradient(circle, rgba(250, 204, 21, 0.22), transparent 70%);
+    pointer-events: none;
+  }
+  #vw-ny-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(250, 204, 21, 0.45);
+    background: rgba(15, 23, 42, 0.65);
+    color: #fde047;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+    transition: transform 0.2s, background 0.2s;
+  }
+  #vw-ny-close:hover {
+    background: #f59e0b;
+    color: #0f172a;
+    transform: rotate(90deg);
+  }
+  .vw-ny-art {
+    width: 78px;
+    height: 78px;
+    margin: 0 auto 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle, rgba(250, 204, 21, 0.22) 0%, rgba(16, 185, 129, 0.08) 70%);
+    border-radius: 50%;
+    border: 1px solid rgba(250, 204, 21, 0.35);
+    animation: vwFloatIcon 2.6s ease-in-out infinite;
+  }
+  .vw-ny-badge {
+    display: inline-block;
+    background: linear-gradient(90deg, rgba(245, 158, 11, 0.22), rgba(16, 185, 129, 0.22));
+    color: #fde047;
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .vw-ny-title {
+    font-size: 21px;
+    font-weight: 700;
+    margin: 0;
+    color: #f8fafc;
+    letter-spacing: 0.3px;
+  }
+  .vw-ny-year {
+    font-size: 52px;
+    font-weight: 900;
+    line-height: 1.02;
+    margin: 4px 0 10px;
+    background: linear-gradient(110deg, #f59e0b 15%, #fef08a 45%, #d97706 65%, #fde047 90%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: vwGoldShimmer 2.4s linear infinite;
+    filter: drop-shadow(0 4px 14px rgba(245, 158, 11, 0.35));
+  }
+  .vw-ny-msg {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #cbd5e1;
+    margin: 0 0 18px;
+    padding: 0 4px;
+  }
+  .vw-ny-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .vw-ny-btn-primary {
+    width: 100%;
+    padding: 13px 18px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #f59e0b, #fbbf24, #d97706);
+    color: #0b192c;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(245, 158, 11, 0.4);
+    transition: transform 0.18s ease;
+  }
+  .vw-ny-btn-primary:hover {
+    transform: translateY(-2px);
+  }
+  .vw-ny-btn-wa {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(16, 185, 129, 0.5);
+    background: rgba(16, 185, 129, 0.14);
+    color: #6ee7b7;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .vw-ny-footer {
+    margin-top: 13px;
+    font-size: 11px;
+    color: #94a3b8;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 10px;
+  }
+  @keyframes vwFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes vwPopBounce { 0% { transform: scale(0.75); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  @keyframes vwGoldShimmer { to { background-position: 200% center; } }
+  @keyframes vwFloatIcon { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
+</style>
+
+<div id="vw-ny-overlay" onclick="if(event.target===this) closeVwNewYearPopup()">
+  <canvas id="vw-ny-confetti-canvas"></canvas>
+  <div id="vw-ny-card">
+    <button type="button" id="vw-ny-close" onclick="closeVwNewYearPopup()" aria-label="Close">&times;</button>
+
+    <!-- Custom Gold Rising Wealth & Sparkle Graphic -->
+    <div class="vw-ny-art">
+      <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://w3.org">
+        <path d="M12 48H52" stroke="#FDE047" stroke-width="3" stroke-linecap="round"/>
+        <rect x="15" y="34" width="7" height="14" rx="2" fill="#10B981"/>
+        <rect x="28" y="25" width="7" height="23" rx="2" fill="#F59E0B"/>
+        <rect x="41" y="15" width="7" height="33" rx="2" fill="#FDE047"/>
+        <path d="M14 28L28 19L37 22L50 10" stroke="#FDE047" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M43 10H50V17" stroke="#FDE047" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="18" cy="14" r="2.2" fill="#FDE047"/>
+        <circle cx="53" cy="26" r="2" fill="#34D399"/>
+      </svg>
+    </div>
+
+    <div class="vw-ny-badge">✨ Season's Greetings • Vijora Wealth</div>
+    <h3 class="vw-ny-title">Happy New Year</h3>
+    <div class="vw-ny-year">2027</div>
+    <p class="vw-ny-msg">
+      Wishing you &amp; your family a year filled with prosperity, good health, and compounding wealth. Let’s build your 2027 financial milestones together!
+    </p>
+
+    <div class="vw-ny-actions">
+      <button type="button" class="vw-ny-btn-primary" onclick="closeVwNewYearPopup()">
+        Start Your 2027 Wealth Journey →
+      </button>
+      <a class="vw-ny-btn-wa" target="_blank" rel="noopener"
+         href="https://wa.me">
+        📲 Share 2027 Wishes on WhatsApp
+      </a>
+    </div>
+
+    <div class="vw-ny-footer">Vijora Wealth • AMFI Registered MFD (ARN-148293)</div>
+  </div>
+</div>
+
+<script>
+  let vwFireworkTimer = null;
+
+  function closeVwNewYearPopup() {
+    const el = document.getElementById("vw-ny-overlay");
+    if (el) el.style.display = "none";
+    if (vwFireworkTimer) {
+      cancelAnimationFrame(vwFireworkTimer);
+      vwFireworkTimer = null;
+    }
+  }
+
+  function startVwGoldConfetti() {
+    const canvas = document.getElementById("vw-ny-confetti-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const colors = ["#fde047", "#f59e0b", "#10b981", "#38bdf8", "#ffffff"];
+    const pieces = Array.from({ length: 65 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height - canvas.height,
+      w: Math.random() * 8 + 4,
+      h: Math.random() * 5 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      speedY: Math.random() * 2.2 + 1.2,
+      speedX: Math.random() * 1.6 - 0.8,
+      angle: Math.random() * 360,
+      spin: Math.random() * 6 - 3
+    }));
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach(p => {
+        p.y += p.speedY;
+        p.x += p.speedX;
+        p.angle += p.spin;
+        if (p.y > canvas.height) {
+          p.y = -10;
+          p.x = Math.random() * canvas.width;
+        }
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.angle * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+      vwFireworkTimer = requestAnimationFrame(draw);
+    }
+    draw();
+  }
+
+  (function initVwNewYearPopup() {
+    const now = new Date();
+    // 31 Dec 2026 se 5 Jan 2027 tak har baar open hoga
+    const start = new Date(2026, 11, 31, 0, 0, 0);
+    const end = new Date(2027, 0, 5, 23, 59, 59);
+    if (now < start || now > end) return;
+
+    setTimeout(() => {
+      const overlay = document.getElementById("vw-ny-overlay");
+      if (overlay) {
+        overlay.style.display = "flex";
+        startVwGoldConfetti();
+      }
+    }, 500);
+  })();
+</script>
+
+
+  
 </body>
 </html>
