@@ -19,12 +19,13 @@ jobs:
           repository: vijay14kumar/vijora_testlab
           path: temp_testlab
 
-      - name: Copy Files Safely (Preserve CNAME & Workflows)
+      - name: Copy Files Safely (Preserve CNAME, Workflows & Temp Folder)
         run: |
           rsync -av --delete \
             --exclude='.git' \
             --exclude='CNAME' \
             --exclude='.github' \
+            --exclude='temp_testlab' \
             temp_testlab/ ./
           rm -rf temp_testlab
 
