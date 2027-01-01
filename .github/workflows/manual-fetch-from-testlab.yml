@@ -14,7 +14,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Fetch Latest Code & Data from vijora_testlab
-        run: git clone --depth 1 https://github.com temp_testlab
+        uses: actions/checkout@v4
+        with:
+          repository: vijay14kumar/vijora_testlab
+          path: temp_testlab
 
       - name: Copy Files Safely (Preserve CNAME & Workflows)
         run: |
