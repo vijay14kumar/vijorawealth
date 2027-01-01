@@ -1,16 +1,6 @@
 {
-  "updatedAt": "31 Dec 2026 02:37 AM",
+  "updatedAt": "01 Jan 2027 02:40 AM",
   "nfos": [
-    {
-      "amc": "Motilal Oswal Mutual Fund",
-      "name": "Motilal Oswal Nifty Energy Index Fund",
-      "category": "Index Fund",
-      "openDate": "22 Dec 2026",
-      "closeDate": "31 Dec 2026",
-      "allotmentDate": "07 Jan 2027",
-      "minInvest": "₹500 / ₹5,000",
-      "status": "● Live NFO"
-    },
     {
       "amc": "HDFC Mutual Fund",
       "name": "HDFC Bse Capital Markets Etf",
@@ -22,14 +12,24 @@
       "status": "● Live NFO"
     },
     {
+      "amc": "Mahindra Manulife Mutual Fund",
+      "name": "Mahindra Manulife Money Market Fund",
+      "category": "Debt Scheme",
+      "openDate": "01 Jan 2027",
+      "closeDate": "06 Jan 2027",
+      "allotmentDate": "13 Jan 2027",
+      "minInvest": "₹500 / ₹5,000",
+      "status": "● Live NFO"
+    },
+    {
       "amc": "SBI Mutual Fund",
-      "name": "SBI MSCI India ETF FOF",
+      "name": "SBI Msci India ETF FOF",
       "category": "Fund of Funds (FoF)",
       "openDate": "01 Jan 2027",
       "closeDate": "14 Jan 2027",
       "allotmentDate": "21 Jan 2027",
       "minInvest": "₹500 / ₹5,000",
-      "status": "🕒 Upcoming NFO"
+      "status": "● Live NFO"
     },
     {
       "amc": "Canara Robeco Mutual Fund",
