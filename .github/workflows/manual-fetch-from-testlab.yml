@@ -1,0 +1,44 @@
+name: Manual Fetch from vijora_testlab
+
+on:
+  # Sirf tabhi chalega jab aap khud "Run workflow" button dabayenge
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-from-testlab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout vijorawealth Repository
+        uses: actions/checkout@v4
+
+      - name: Fetch Latest Code & Data from vijora_testlab
+        run: |
+          REPO_URL="https://github.com" + "/vijay14kumar/vijora_testlab.git"
+          git clone --depth 1 "https://github.com" temp_testlab
+
+      - name: Copy Files Safely (Preserve CNAME & Workflows)
+        run: |
+          rsync -av --delete \
+            --exclude='.git' \
+            --exclude='CNAME' \
+            --exclude='.github' \
+            temp_testlab/ ./
+          rm -rf temp_testlab
+
+          # vijorawealth.com ke liye repo references ko update karein
+          if [ -f live-nav.js ]; then
+            sed -i 's/vijora_testlab/vijorawealth/g' live-nav.js
+          fi
+          if [ -f index.html ]; then
+            sed -i 's/vijora_testlab/vijorawealth/g' index.html
+          fi
+
+      - name: Commit & Save in vijorawealth
+        run: |
+          git config --local user.email "github-actions[bot]@github.com"
+          git config --local user.name "github-actions[bot]"
+          git add -A
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Manual fetch from vijora_testlab" && git push)
