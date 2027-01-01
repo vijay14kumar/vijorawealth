@@ -1,7 +1,6 @@
 name: Manual Fetch from vijora_testlab
 
 on:
-  # Sirf tabhi chalega jab aap khud "Run workflow" button dabayenge
   workflow_dispatch:
 
 permissions:
@@ -15,9 +14,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Fetch Latest Code & Data from vijora_testlab
-        run: |
-          REPO_URL="https://github.com" + "/vijay14kumar/vijora_testlab.git"
-          git clone --depth 1 "https://github.com" temp_testlab
+        run: git clone --depth 1 https://github.com temp_testlab
 
       - name: Copy Files Safely (Preserve CNAME & Workflows)
         run: |
@@ -28,7 +25,6 @@ jobs:
             temp_testlab/ ./
           rm -rf temp_testlab
 
-          # vijorawealth.com ke liye repo references ko update karein
           if [ -f live-nav.js ]; then
             sed -i 's/vijora_testlab/vijorawealth/g' live-nav.js
           fi
