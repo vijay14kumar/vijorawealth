@@ -1129,7 +1129,12 @@
         updateRealSchemeBadges(scheme, currentHistoryData);
         fetchAndUpdateFundOverviewOnline(scheme, currentHistoryData);
         fetchAndRenderLocalChart(scheme.c);
-    }
+
+       // 👇 BAS YEH EK LINE ADD KAREIN:
+        if (typeof window.vwRenderCategoryPeers === "function") {
+            window.vwRenderCategoryPeers(scheme, vijoraNavCache, historyMemoryCache, updateLiveNavDisplay);
+        }
+      }
 
     
     if (document.readyState === "loading") {
@@ -1200,4 +1205,228 @@
     attachAutoClear();
   }
   setTimeout(attachAutoClear, 1000);
+})();
+
+// =========================================================================
+// VIJORA WEALTH: LOCAL CLOUD CATEGORY PEERS COMPARISON ENGINE
+// =========================================================================
+(function () {
+    const CURATED_PEER_CODES = {
+        "Flexi Cap": [122640, 101762, 112090, 150347, 100520, 103166, 148989, 100669, 103215, 101922],
+        "Large Cap": [108466, 106235, 103504, 102000, 107578, 112277, 103174, 113221, 100651, 114458],
+        "Mid Cap": [101539, 105758, 104908, 100377, 147621, 114564, 102941, 140225, 147479, 104481],
+        "Small Cap": [113177, 125494, 130502, 100177, 147944, 154785, 125350, 105989, 145139, 102875],
+        "Large & Mid Cap": [112932, 103024, 108597, 154957, 103234, 100349, 130496, 102920, 103819, 147701],
+        "Multi Cap": [149305, 101161, 149182, 149886, 149366, 101228, 149382, 141224, 148918, 100631],
+        "ELSS": [135784, 111638, 112323, 100175, 105628, 104772, 101979, 103196, 107745, 100354],
+        "Balanced Advantage": [139870, 100119, 104685, 149132, 144333, 112117, 131666, 102846, 146007, 131357]
+    };
+
+    const MONTHS = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+
+    function normDate(dStr) {
+        const parts = String(dStr || "").trim().split("-");
+        if (parts.length !== 3) return "";
+        const dd = parts[0].padStart(2, "0");
+        const mm = MONTHS[parts[1].toLowerCase()] || parts[1].padStart(2, "0");
+        return `${parts[2]}-${mm}-${dd}`;
+    }
+
+    function calcCAGRFromLocal(cleanedArr, years) {
+        if (!cleanedArr || cleanedArr.length < 2) return null;
+        const latest = cleanedArr[cleanedArr.length - 1];
+        const latestDt = new Date(normDate(latest.date));
+        if (isNaN(latestDt.getTime())) return null;
+
+        const targetDt = new Date(latestDt);
+        targetDt.setFullYear(targetDt.getFullYear() - years);
+        const targetTime = targetDt.getTime();
+
+        const firstDt = new Date(normDate(cleanedArr[0].date));
+        if (isNaN(firstDt.getTime()) || firstDt.getTime() > targetTime + (15 * 86400000)) return null;
+
+        let closest = cleanedArr[0];
+        let minDiff = Math.abs(firstDt.getTime() - targetTime);
+        for (let i = 1; i < cleanedArr.length; i++) {
+            const dt = new Date(normDate(cleanedArr[i].date));
+            if (isNaN(dt.getTime())) continue;
+            const diff = Math.abs(dt.getTime() - targetTime);
+            if (diff <= minDiff) {
+                minDiff = diff;
+                closest = cleanedArr[i];
+            } else if (dt.getTime() > targetTime) {
+                break;
+            }
+        }
+        if (!closest || closest.nav <= 0) return null;
+        if (years === 1) return ((latest.nav - closest.nav) / closest.nav) * 100;
+        return (Math.pow(latest.nav / closest.nav, 1 / years) - 1) * 100;
+    }
+
+    async function getPeerHistory(codeStr, memoryCache) {
+        if (memoryCache[codeStr] && memoryCache[codeStr].length > 5) {
+            return memoryCache[codeStr];
+        }
+        const bases = [
+            "./history/",
+            "https://githubusercontent.com"
+        ];
+        for (const base of bases) {
+            try {
+                const res = await fetch(`${base}${codeStr}.json`);
+                if (!res.ok) continue;
+                const raw = await res.json();
+                if (Array.isArray(raw) && raw.length > 5) {
+                    const cleaned = raw.map(p => ({ date: p[0], nav: parseFloat(p[1]) })).filter(x => !isNaN(x.nav) && x.nav > 0);
+                    memoryCache[codeStr] = cleaned;
+                    return cleaned;
+                }
+            } catch (e) {}
+        }
+        return null;
+    }
+
+    function detectPeers(schemeName, navCache) {
+        const n = schemeName.toLowerCase();
+        if (n.includes("flexi cap") || n.includes("flexicap")) return { label: "Equity: Flexi Cap", codes: CURATED_PEER_CODES["Flexi Cap"] };
+        if (n.includes("large & mid") || n.includes("large and mid")) return { label: "Equity: Large & Mid Cap", codes: CURATED_PEER_CODES["Large & Mid Cap"] };
+        if (n.includes("large cap") || n.includes("bluechip") || n.includes("top 100")) return { label: "Equity: Large Cap", codes: CURATED_PEER_CODES["Large Cap"] };
+        if (n.includes("mid cap") || n.includes("midcap") || n.includes("emerging equity")) return { label: "Equity: Mid Cap", codes: CURATED_PEER_CODES["Mid Cap"] };
+        if (n.includes("small cap") || n.includes("smallcap")) return { label: "Equity: Small Cap", codes: CURATED_PEER_CODES["Small Cap"] };
+        if (n.includes("multi cap") || n.includes("multicap")) return { label: "Equity: Multi Cap", codes: CURATED_PEER_CODES["Multi Cap"] };
+        if (n.includes("elss") || n.includes("tax saver") || n.includes("long term equity")) return { label: "Equity: ELSS Tax Saver", codes: CURATED_PEER_CODES["ELSS"] };
+        if (n.includes("balanced advantage") || n.includes("dynamic asset")) return { label: "Hybrid: Balanced Advantage", codes: CURATED_PEER_CODES["Balanced Advantage"] };
+
+        // Dynamic search across all 40+ AMCs in nav_data.json for other categories
+        const keywords = ["defence", "pharma", "healthcare", "banking", "technology", "digital", "infrastructure", "psu", "consumption", "gold", "silver", "liquid", "overnight", "arbitrage", "nifty 50", "next 50", "contra", "value", "dividend yield", "focused", "multi asset", "aggressive hybrid"];
+        const matched = keywords.find(k => n.includes(k));
+        if (matched && Array.isArray(navCache)) {
+            const seenAmcs = new Set();
+            const codes = [];
+            for (const item of navCache) {
+                const sName = item.n.toLowerCase();
+                if (sName.includes(matched) && sName.includes("growth") && !sName.includes("direct") && !sName.includes("idcw")) {
+                    const amc = sName.split(" ")[0];
+                    if (!seenAmcs.has(amc)) {
+                        seenAmcs.add(amc);
+                        codes.push(Number(item.c));
+                    }
+                }
+                if (codes.length >= 5) break;
+            }
+            if (codes.length > 1) return { label: `${matched.toUpperCase()} Peers`, codes };
+        }
+        return null;
+    }
+
+    window.vwRenderCategoryPeers = async function (selectedScheme, navCache, memoryCache, selectCallback) {
+        const explorerGrid = document.querySelector(".mf-explorer-grid");
+        if (!explorerGrid) return;
+
+        let peerBox = document.getElementById("vw-peer-comparison-box");
+        if (!peerBox) {
+            peerBox = document.createElement("div");
+            peerBox.id = "vw-peer-comparison-box";
+            explorerGrid.insertAdjacentElement("afterend", peerBox);
+        }
+
+        const peerInfo = detectPeers(selectedScheme.n, navCache);
+        if (!peerInfo) {
+            peerBox.style.display = "none";
+            return;
+        }
+
+        peerBox.style.display = "block";
+        peerBox.innerHTML = `
+            <div class="vw-peer-card">
+                <div class="vw-peer-header">
+                    <h4>⚖ Category Peers Comparison (Regular Plan - Growth)</h4>
+                    <span class="vw-peer-badge">${peerInfo.label}</span>
+                </div>
+                <div class="vw-peer-table-wrap">
+                    <table class="vw-peer-table">
+                        <thead>
+                            <tr>
+                                <th>Scheme Name</th>
+                                <th>Latest NAV</th>
+                                <th>1Y Return</th>
+                                <th>3Y CAGR</th>
+                                <th>5Y CAGR</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vw-peer-tbody">
+                            <tr><td colspan="5" style="text-align:center; padding:14px; color:#6B7280;">⚡ Loading category peers from Vijora Cloud...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="vw-peer-note">*Click on any peer scheme row to switch chart and view its detailed trailing returns.</div>
+            </div>
+        `;
+
+        const selectedCode = Number(selectedScheme.c);
+        const finalCodes = [...new Set([selectedCode, ...peerInfo.codes])].slice(0, 10);
+
+        const rowsData = await Promise.all(finalCodes.map(async (code) => {
+            const codeStr = String(code);
+            const masterItem = navCache.find(x => String(x.c) === codeStr);
+            const hist = await getPeerHistory(codeStr, memoryCache);
+            if (!masterItem && (!hist || hist.length === 0)) return null;
+
+            const name = masterItem ? masterItem.n : `Scheme ${codeStr}`;
+            const nav = masterItem ? Number(masterItem.v) : hist[hist.length - 1].nav;
+            const r1 = calcCAGRFromLocal(hist, 1);
+            const r3 = calcCAGRFromLocal(hist, 3);
+            const r5 = calcCAGRFromLocal(hist, 5);
+
+            return { code, name, nav, r1, r3, r5, masterItem };
+        }));
+
+        const tbody = document.getElementById("vw-peer-tbody");
+        if (!tbody) return;
+        tbody.innerHTML = "";
+
+        const formatRet = (val) => {
+            if (val === null || isNaN(val)) return `<span style="color:#9CA3AF;">N/A</span>`;
+            const cls = val >= 0 ? "vw-ret-pos" : "vw-ret-neg";
+            return `<span class="${cls}">${val >= 0 ? "+" : ""}${val.toFixed(1)}%</span>`;
+        };
+
+        rowsData.filter(Boolean).forEach(row => {
+            const isCurrent = row.code === selectedCode;
+            const tr = document.createElement("tr");
+            tr.className = isCurrent ? "vw-peer-row-current" : "vw-peer-row-click";
+
+            if (!isCurrent && row.masterItem) {
+                tr.onclick = () => {
+                    selectCallback(row.masterItem);
+                    const mfHeader = document.getElementById("view-mutual-funds");
+                    if (mfHeader) mfHeader.scrollIntoView({ behavior: "smooth" });
+                };
+            }
+
+            tr.innerHTML = `
+                <td style="font-weight:${isCurrent ? "500" : "400"};">
+                    ${row.name} ${isCurrent ? '<span class="vw-peer-tag">Selected</span>' : " ↗"}
+                </td>
+                <td style="font-weight:500;">₹${row.nav.toFixed(2)}</td>
+                <td>${formatRet(row.r1)}</td>
+                <td>${formatRet(row.r3)}</td>
+                <td>${formatRet(row.r5)}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    };
+
+    // Jab user tab switch karke wapas aaye toh peer box ko bhi reset karein
+    document.addEventListener("click", (e) => {
+        if (e.target.closest("[data-nav], #mainNav a, .nav-link, .tab-btn")) {
+            setTimeout(() => {
+                const explorerGrid = document.querySelector(".mf-explorer-grid");
+                const peerBox = document.getElementById("vw-peer-comparison-box");
+                if (peerBox && explorerGrid && explorerGrid.style.display === "none") {
+                    peerBox.style.display = "none";
+                }
+            }, 60);
+        }
+    });
 })();
