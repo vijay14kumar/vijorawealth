@@ -40,7 +40,7 @@ body {
 
 /* LEFT SIDEBAR — SLIM & COMPACT */
 .left-sidebar {
-  width: 168px;
+  width: 225px;
   background-color: var(--navy-sidebar);
   color: var(--white);
   display: flex;
@@ -302,7 +302,7 @@ body {
 
 /* CENTER CLIENT WELCOME BANNER */
 .center-client-banner {
-  display: none;
+  display: none !important;
   text-align: center;
   background: #FBF8F1;
   border: 1px solid #EADDC4;
@@ -1107,116 +1107,7 @@ body {
   50% { transform: scale(1.25); opacity: 1; }
 }
 
-/* =====================================================================
-   Vijora Wealth - Desktop Single-Screen Dashboard Fit & Docked CTA Strip
-   ===================================================================== */
-@media (min-width: 1024px) {
-  #view-dashboard {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: flex-start !important;
-    min-height: calc(100vh - 102px) !important;
-    max-height: calc(100vh - 102px) !important;
-    overflow: hidden !important;
-    gap: 10px !important;
-    padding-top: 8px !important;
-    padding-bottom: 0px !important;
-  }
 
-  #view-dashboard > div:first-child {
-    padding: 14px 20px !important;
-    margin: 0 !important;
-  }
-
-  #view-dashboard h1 {
-    font-size: 20px !important;
-    margin: 3px 0 5px !important;
-    line-height: 1.2 !important;
-  }
-
-  #view-dashboard .three-cards-grid {
-    flex: 1 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 10px !important;
-    margin: 0 !important;
-  }
-
-  #view-dashboard .service-box-card {
-    padding: 10px 12px !important;
-  }
-
-  #view-dashboard .service-box-card h3 {
-    margin: 2px 0 !important;
-  }
-
-  #view-dashboard .process-container-card {
-    padding: 10px 16px !important;
-    margin: 0 !important;
-  }
-
-  /* Slim ribbon strip ko seedha neeche Footer ke upar sata dega */
-  #view-dashboard .bottom-navy-cta {
-    margin-top: auto !important;
-    margin-bottom: 0px !important;
-    padding: 9px 18px !important;
-    border-bottom-left-radius: 0px !important;
-    border-bottom-right-radius: 0px !important;
-  }
-}
-
-@media (min-width: 1024px) {
-  #view-dashboard {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: flex-start !important;
-    min-height: calc(100vh - 128px) !important;
-    gap: 8px !important;
-    padding-top: 6px !important;
-    padding-bottom: 6px !important;
-  }
-
-
-  #view-dashboard > div:first-child {
-    padding: 12px 18px !important;
-    margin: 0 !important;
-  }
-
-  #view-dashboard h1 {
-    font-size: 19px !important;
-    margin: 2px 0 4px !important;
-    line-height: 1.2 !important;
-  }
-
-  #view-dashboard .three-cards-grid {
-    flex: 1 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 8px !important;
-    margin: 0 !important;
-  }
-
-  #view-dashboard .service-box-card {
-    padding: 9px 12px !important;
-  }
-
-  #view-dashboard .service-box-card h3 {
-    margin: 2px 0 !important;
-  }
-
-  #view-dashboard .process-container-card {
-    padding: 9px 14px !important;
-    margin: 0 !important;
-  }
-
-  #view-dashboard .bottom-navy-cta {
-    margin-top: auto !important;
-    margin-bottom: 0px !important;
-    padding: 8px 18px !important;
-    border-bottom-left-radius: 0px !important;
-    border-bottom-right-radius: 0px !important;
-  }
-}
 /* =====================================================================
    Vijora Wealth - Compare Funds Single-Screen Fit (Header to Footer)
    ===================================================================== */
@@ -1264,3 +1155,81 @@ body {
     padding: 5.5px 12px !important;
   }
 }
+
+/* ==================== VIJORA WEALTH: CLEAN DASHBOARD & ROUNDED BOX FIX ==================== */
+@media (min-width: 1024px) {
+  #view-dashboard {
+    height: auto !important;
+    min-height: calc(100vh - 110px) !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding-bottom: 18px !important;
+  }
+
+  /* नीचे वाले नेवी बॉक्स के चारों कोने गोल (Rounded) रखने और फ़ुटर से ऊपर जगह देने के लिए */
+  #view-dashboard .bottom-navy-cta {
+    margin-top: 14px !important;
+    margin-bottom: 10px !important;
+    border-radius: 10px !important;
+  }
+}
+
+.single-line-footer {
+  margin-top: 16px !important;
+}
+
+/* ==================== SIDEBAR COMPACT (SMALL) MODE — CLEAN FINAL ==================== */
+.left-sidebar {
+  width: 225px;
+  min-width: 225px;
+  flex: 0 0 225px;
+  transition: width 0.25s ease;
+}
+
+.left-sidebar.vw-mini-sb {
+  width: 64px !important;
+  min-width: 64px !important;
+  max-width: 64px !important;
+  flex: 0 0 64px !important;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  overflow: hidden !important;
+}
+
+.left-sidebar.vw-mini-sb .brand-centered h1,
+.left-sidebar.vw-mini-sb .brand-centered span,
+.left-sidebar.vw-mini-sb .sidebar-bottom-arn,
+.left-sidebar.vw-mini-sb .caret-arrow,
+.left-sidebar.vw-mini-sb .nav-submenu,
+.left-sidebar.vw-mini-sb #vwClientOnlyMenus > div:first-child,
+.left-sidebar.vw-mini-sb .nav-group > div {
+  display: none !important;
+}
+
+.left-sidebar.vw-mini-sb .sidebar-logo-img {
+  height: 24px !important;
+  margin: 0 auto !important;
+}
+
+.left-sidebar.vw-mini-sb .w-monogram-fallback {
+  font-size: 20px !important;
+  margin: 0 auto !important;
+}
+
+.left-sidebar.vw-mini-sb .sidebar-nav a,
+.left-sidebar.vw-mini-sb .nav-parent-toggle,
+.left-sidebar.vw-mini-sb .nav-parent-left {
+  font-size: 0 !important;
+  justify-content: center !important;
+  padding: 9px 0 !important;
+  gap: 0 !important;
+  width: 100% !important;
+}
+
+.left-sidebar.vw-mini-sb .nav-ico {
+  font-size: 16px !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+  display: inline-block !important;
+}
+

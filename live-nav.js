@@ -21,11 +21,12 @@
  * Local Cloud History Graph + Online Kuvera Fund Overview + 5Y Benchmark + Zero Blank Space
  */
 (function () {
-    const NAV_MASTER_URLS = [
-        "./nav_data.json",
+        const NAV_MASTER_URLS = [
         "https://raw." + "githubusercontent.com" + "/vijay14kumar/vijorawealth/main/nav_data.json",
+        "./nav_data.json",
         "https://raw." + "githubusercontent.com" + "/vijay14kumar/vijorawealth/main/nav_data.json"
     ];
+
 
     const HISTORY_BASES = [
         "./history/",
@@ -63,9 +64,21 @@
     let kuveraMapCache = null;
     let kuveraMapPromise = null;
 
-    // 1. Apni site ke nav_data.json se Regular Plans load karein
+    // 1. Apni site ke nav_data.json se Regular Plans load karein (Bina kisi default fund ke)
     async function loadVijoraMasterNav() {
         updateStatusBadge("⏳ Loading Regular Mutual Fund schemes...");
+
+        const explorerGrid = document.querySelector(".mf-explorer-grid");
+        if (explorerGrid) {
+            explorerGrid.style.display = "none";
+            if (!document.getElementById("vwSelectFundPrompt")) {
+                const promptBox = document.createElement("div");
+                promptBox.id = "vwSelectFundPrompt";
+                promptBox.style.cssText = "background: #FBF8F1; border: 1px dashed #C89B3C; border-radius: 10px; padding: 28px 18px; text-align: center; color: #0B1F3A; font-size: 13.5px; font-weight: 500; margin-top: 12px;";
+                promptBox.innerHTML = "🔍 <strong>Search any Mutual Fund scheme above</strong> or click on a quick fund chip to view its live AMFI NAV, performance graph &amp; trailing returns.";
+                explorerGrid.parentNode.insertBefore(promptBox, explorerGrid);
+            }
+        }
 
         for (const baseUrl of NAV_MASTER_URLS) {
             try {
@@ -77,16 +90,15 @@
                 if (Array.isArray(data) && data.length > 0) {
                     vijoraNavCache = data.filter(item => !item.n.toLowerCase().includes("direct plan"));
                     const countFormatted = vijoraNavCache.length.toLocaleString("en-IN");
-                    updateStatusBadge(`✓ Live Search Ready! (${countFormatted} Regular Schemes) Type the fund name.`);
-
-                    const defaultFund = vijoraNavCache.find(item => String(item.c) === "122640") || vijoraNavCache[0];
-                    if (defaultFund) updateLiveNavDisplay(defaultFund);
+                    updateStatusBadge(`✓ Live Search Ready! (${countFormatted} Regular Schemes) Select a fund to view NAV.`);
                     return;
                 }
             } catch (err) {}
         }
         updateStatusBadge("⚠️ Unable to load NAV master file.");
     }
+
+
 
     // 2. Seedha `./history/{code}.json` se real graph load karein (+ Smart MFapi Fallback)
     async function fetchAndRenderLocalChart(schemeCode) {
@@ -728,6 +740,42 @@
         });
     }
 
+    // =========================================================================
+    // RESET MUTUAL FUND TAB WHEN RETURNING FROM OTHER PAGES/TABS
+    // =========================================================================
+    function resetMutualFundExplorer() {
+        const explorerGrid = document.querySelector(".mf-explorer-grid");
+        if (explorerGrid) {
+            explorerGrid.style.display = "none";
+        }
+
+        const promptBox = document.getElementById("vwSelectFundPrompt");
+        if (promptBox) {
+            promptBox.style.display = "block";
+        }
+
+        document.querySelectorAll("#mfQuickChips .chip, .chip").forEach(c => {
+            c.classList.remove("active");
+        });
+
+        const searchInput = getOrCreateSearchInput();
+        if (searchInput) {
+            searchInput.value = "";
+        }
+    }
+
+    document.addEventListener("click", (e) => {
+        const navTrigger = e.target.closest("[data-nav], #mainNav a, .nav-link, .tab-btn");
+        if (navTrigger) {
+            setTimeout(() => {
+                const mfView = document.getElementById("view-mutual-funds");
+                if (mfView && mfView.classList.contains("active") && !e.target.closest(".clickable-row")) {
+                    resetMutualFundExplorer();
+                }
+            }, 50);
+        }
+    });
+  
     function detectCategoryFromName(name) {
         const n = name.toLowerCase();
         if (n.includes("flexi cap") || n.includes("flexicap")) return "Equity: Flexi Cap";
@@ -1033,9 +1081,15 @@
         } catch (e) {}
     }
 
-        function updateLiveNavDisplay(scheme) {
+          function updateLiveNavDisplay(scheme) {
+        const promptBox = document.getElementById("vwSelectFundPrompt");
+        if (promptBox) promptBox.style.display = "none";
+        const explorerGrid = document.querySelector(".mf-explorer-grid");
+        if (explorerGrid) explorerGrid.style.removeProperty("display");
+
         currentScheme = scheme;
         const formattedNav = `₹${Number(scheme.v).toFixed(2)}`;
+
 
         const headings = Array.from(document.querySelectorAll("h3"));
         const fundTitle = headings.find(h =>

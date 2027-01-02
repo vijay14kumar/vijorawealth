@@ -25,24 +25,27 @@ function getSavedUser() {
 function updateNavbarUI() {
   const user = getSavedUser();
   const btn = document.getElementById("vwLoginTrigger") || document.getElementById("clientAuthBtn");
-    const centerBoxEl = document.getElementById("centerClientWelcome");
+  const centerBoxEl = document.getElementById("centerClientWelcome");
   const centerTextEl = document.getElementById("centerClientNameText");
   const headerImg = document.getElementById("headerProfileImg");
   const headerFallback = document.getElementById("headerProfileFallback");
   const adminLink = document.getElementById("adminNavMenuLink");
+  const clientSidebarMenus = document.getElementById("vwClientOnlyMenus");
 
   if (user && (user.fullName || user.firstName)) {
     const displayName = (user.fullName || user.firstName).toUpperCase();
 
     if (btn) btn.textContent = "👤 " + displayName + " ▾";
 
-   
     if (centerBoxEl && centerTextEl) {
       centerTextEl.textContent = displayName;
       centerBoxEl.style.display = "block";
     }
 
-    // एडमिन ईमेल चेक करके बाएँ मेनू में Advisor Admin दिखाएं
+    if (clientSidebarMenus) {
+      clientSidebarMenus.style.display = "block";
+    }
+
     if (adminLink) {
       if ((user.email || "").trim().toLowerCase() === ADVISOR_ADMIN_EMAIL.trim().toLowerCase()) {
         adminLink.classList.remove("hidden-form");
@@ -64,6 +67,11 @@ function updateNavbarUI() {
   } else {
     if (btn) btn.textContent = "🔒 Client Login";
     if (centerBoxEl) centerBoxEl.style.display = "none";
+
+    if (clientSidebarMenus) {
+      clientSidebarMenus.style.display = "none";
+    }
+
     if (adminLink) {
       adminLink.classList.add("hidden-form");
       adminLink.style.display = "none";
